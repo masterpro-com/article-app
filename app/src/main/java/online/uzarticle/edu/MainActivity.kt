@@ -64,6 +64,7 @@ import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.ChatRoom
 import online.uzarticle.edu.data.MediaItem
+import online.uzarticle.edu.data.OAuthHelper
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.screens.ArticleReaderScreen
 import online.uzarticle.edu.ui.screens.ArticlesScreen
@@ -90,8 +91,24 @@ private enum class Tab(
 }
 
 class MainActivity : FragmentActivity() {
+    private var authEpoch = mutableStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (OAuthHelper.handleAuthIntent(this, intent)) {
+            authEpoch.value += 1
+            Toast.makeText(this, "Signed in successfully", Toast.LENGTH_SHORT).show()
+            ArticleApi.verifyToken(this, onResult = {}, onError = {})
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (OAuthHelper.handleAuthIntent(this, intent)) {
+            authEpoch.value += 1
+            ArticleApi.verifyToken(this, onResult = {}, onError = {})
+        }
         val bm = BiometricManager.from(this)
         val bioAvailable = bm.canAuthenticate(
             BiometricManager.Authenticators.BIOMETRIC_WEAK or

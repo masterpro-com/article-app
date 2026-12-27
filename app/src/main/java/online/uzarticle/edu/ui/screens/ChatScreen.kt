@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SupportAgent
@@ -64,6 +63,7 @@ import online.uzarticle.edu.R
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ChatMessage
 import online.uzarticle.edu.data.ChatRoom
+import online.uzarticle.edu.data.OAuthHelper
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.components.RawGifIcon
 import online.uzarticle.edu.ui.theme.BrandBlue
@@ -77,8 +77,7 @@ fun ChatScreen(
 ) {
     val context = LocalContext.current
     var token by remember { mutableStateOf(UserStore.getToken(context)) }
-    var tokenInput by remember { mutableStateOf(token) }
-    var rooms by remember { mutableStateOf<List<ChatRoom>>(emptyList()) }
+        var rooms by remember { mutableStateOf<List<ChatRoom>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -125,40 +124,27 @@ fun ChatScreen(
                                 modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(BrandBlue.copy(alpha = 0.16f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.Key, contentDescription = null, tint = BrandBlue, modifier = Modifier.size(22.dp))
+                                Icon(Icons.Rounded.Forum, contentDescription = null, tint = BrandBlue, modifier = Modifier.size(22.dp))
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Connect 24/7 Chat API", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text("Paste your Bearer token or sign in via @UzArticleBot", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Sign in to Chat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Sign in with Google or Telegram to open your chats, support, and AI assistant.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        OutlinedTextField(
-                            value = tokenInput,
-                            onValueChange = { tokenInput = it },
-                            label = { Text("Bearer Token") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
-                                modifier = Modifier.weight(1f),
-                                enabled = tokenInput.trim().length >= 8,
-                                onClick = {
-                                    val clean = tokenInput.trim()
-                                    UserStore.setToken(context, clean)
-                                    token = clean
-                                    loadRooms()
-                                }
-                            ) { Text("Connect") }
-                            OutlinedButton(
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/UzArticleBot?start=edu_login")))
-                                    }
-                                }
-                            ) { Text("@UzArticleBot") }
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { OAuthHelper.openGoogleSignIn(context) }
+                        ) {
+                            Text("Sign in with Google")
+                        }
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { OAuthHelper.openTelegramSignIn(context) }
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Sign in with Telegram")
                         }
                     }
                 }
@@ -195,7 +181,7 @@ fun ChatScreen(
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(errorMsg ?: "Error", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
                         Text(
-                            "Check token in Settings or re-deploy api-uzarticle-worker-v2.js.",
+                            "Please sign in again with Google or Telegram if your session expired.",
                             color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
                             fontSize = 11.sp
                         )

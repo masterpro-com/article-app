@@ -104,6 +104,7 @@ import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.DownloadStore
 import online.uzarticle.edu.data.MediaItem
+import online.uzarticle.edu.data.OAuthHelper
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.components.RawGifIcon
 import online.uzarticle.edu.ui.theme.BrandBlue
@@ -844,8 +845,8 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var phoneInput by remember { mutableStateOf(UserStore.getPhone(context)) }
-    var tokenInput by remember { mutableStateOf(UserStore.getToken(context)) }
-    var authStatus by remember { mutableStateOf(UserStore.getDisplayName(context).let { if (it.isNotBlank()) "Connected: $it" else "Not connected" }) }
+    var signedInName by remember { mutableStateOf(UserStore.getDisplayName(context)) }
+    var isSignedIn by remember { mutableStateOf(UserStore.getToken(context).isNotBlank()) }
     var phoneSavedAnim by remember { mutableStateOf(false) }
     var bioEnabled by remember { mutableStateOf(UserStore.isBiometricEnabled(context)) }
 
@@ -854,7 +855,7 @@ fun SettingsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item { SectionTitle("Account & Phone", Icons.Rounded.Person) }
+        item { SectionTitle("Account", Icons.Rounded.Person) }
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -863,15 +864,17 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/UzArticleBot?start=edu_login")))
-                            }
-                        }
+                        onClick = { OAuthHelper.openGoogleSignIn(context) }
+                    ) {
+                        Text("Sign in with Google")
+                    }
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { OAuthHelper.openTelegramSignIn(context) }
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Connect @UzArticleBot")
+                        Text("Sign in with Telegram")
                     }
                     OutlinedTextField(
                         value = phoneInput,
@@ -894,38 +897,23 @@ fun SettingsScreen(
                             RawGifIcon(R.raw.anim_success, Icons.Rounded.CheckCircle, BrandEmerald, playTrigger = 1, modifier = Modifier.size(28.dp))
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    OutlinedTextField(
-                        value = tokenInput,
-                        onValueChange = { tokenInput = it },
-                        label = { Text("24/7 API Bearer Token") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            val clean = tokenInput.trim()
-                            UserStore.setToken(context, clean)
-                            if (clean.isBlank()) {
+                    if (isSignedIn) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = if (signedInName.isNotBlank()) "Signed in as $signedInName" else "Signed in",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BrandEmerald,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedButton(onClick = {
+                                UserStore.setToken(context, "")
                                 UserStore.setDisplayName(context, "")
-                                authStatus = "Disconnected"
-                                Toast.makeText(context, "Token cleared", Toast.LENGTH_SHORT).show()
-                            } else {
-                                authStatus = "Verifying..."
-                                ArticleApi.verifyToken(
-                                    context = context,
-                                    onResult = { u ->
-                                        authStatus = "Connected: ${u.name} (${u.role})"
-                                        Toast.makeText(context, "Verified as ${u.name}", Toast.LENGTH_SHORT).show()
-                                    },
-                                    onError = { err ->
-                                        authStatus = "Error: $err"
-                                        Toast.makeText(context, "Verify failed: $err", Toast.LENGTH_SHORT).show()
-                                    }
-                                )
-                            }
-                        }) { Text("Save & Verify") }
-                        Text(authStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                isSignedIn = false
+                                signedInName = ""
+                                Toast.makeText(context, "Signed out", Toast.LENGTH_SHORT).show()
+                            }) { Text("Sign Out") }
+                        }
                     }
                 }
             }
