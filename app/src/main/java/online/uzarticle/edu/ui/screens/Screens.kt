@@ -62,6 +62,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import online.uzarticle.edu.R
+import online.uzarticle.edu.data.UserStore
+import online.uzarticle.edu.ui.components.RawGifIcon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -270,6 +281,25 @@ fun ArticleReaderScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
+            var liked by remember(article.id) { mutableStateOf(UserStore.isLiked(context, "art_${article.id}")) }
+            var saved by remember(article.id) { mutableStateOf(UserStore.isBookmarked(context, "art_${article.id}")) }
+            IconButton(onClick = { liked = UserStore.toggleLike(context, "art_${article.id}") }) {
+                if (liked) {
+                    RawGifIcon(R.raw.anim_like, Icons.Rounded.Favorite, Color(0xFFE11D48), playOnce = true, modifier = Modifier.size(26.dp))
+                } else {
+                    Icon(Icons.Rounded.FavoriteBorder, contentDescription = "Like")
+                }
+            }
+            IconButton(onClick = {
+                saved = UserStore.toggleBookmark(context, "art_${article.id}")
+                Toast.makeText(context, if (saved) "Saved offline" else "Removed from saved", Toast.LENGTH_SHORT).show()
+            }) {
+                if (saved) {
+                    RawGifIcon(R.raw.anim_bookmark, Icons.Rounded.Bookmark, MaterialTheme.colorScheme.primary, playOnce = true, modifier = Modifier.size(26.dp))
+                } else {
+                    Icon(Icons.Rounded.BookmarkBorder, contentDescription = "Save")
+                }
+            }
             IconButton(onClick = {
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -398,6 +428,25 @@ fun MediaDetailScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
+            var liked by remember(item.id) { mutableStateOf(UserStore.isLiked(context, "med_${item.id}")) }
+            var saved by remember(item.id) { mutableStateOf(UserStore.isBookmarked(context, "med_${item.id}")) }
+            IconButton(onClick = { liked = UserStore.toggleLike(context, "med_${item.id}") }) {
+                if (liked) {
+                    RawGifIcon(R.raw.anim_like, Icons.Rounded.Favorite, Color(0xFFE11D48), playOnce = true, modifier = Modifier.size(26.dp))
+                } else {
+                    Icon(Icons.Rounded.FavoriteBorder, contentDescription = "Like")
+                }
+            }
+            IconButton(onClick = {
+                saved = UserStore.toggleBookmark(context, "med_${item.id}")
+                Toast.makeText(context, if (saved) "Saved" else "Removed", Toast.LENGTH_SHORT).show()
+            }) {
+                if (saved) {
+                    RawGifIcon(R.raw.anim_bookmark, Icons.Rounded.Bookmark, MaterialTheme.colorScheme.primary, playOnce = true, modifier = Modifier.size(26.dp))
+                } else {
+                    Icon(Icons.Rounded.BookmarkBorder, contentDescription = "Save")
+                }
+            }
             IconButton(onClick = {
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -603,7 +652,7 @@ fun ChatPlaceholderScreen() {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/UzArticleOnline")))
             }
         }) {
-            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+            RawGifIcon(R.raw.anim_send, Icons.AutoMirrored.Rounded.Send, Color.White, playOnce = false, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
             Text("Open @UzArticleOnline")
         }
@@ -626,6 +675,57 @@ fun SettingsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        item { SectionTitle("Account & Phone", Icons.Rounded.Person) }
+        item {
+            var phoneInput by remember { mutableStateOf(UserStore.getPhone(context)) }
+            var phoneSavedAnim by remember { mutableStateOf(false) }
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/UzArticleBot?start=edu_login")))
+                            }
+                        }
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Connect @UzArticleBot")
+                    }
+                    OutlinedTextField(
+                        value = phoneInput,
+                        onValueChange = { phoneInput = it; phoneSavedAnim = false },
+                        label = { Text("Phone number (+998...)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            UserStore.setPhone(context, phoneInput)
+                            phoneSavedAnim = true
+                            Toast.makeText(context, "Phone saved for Phase 2 login", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Save Number")
+                        }
+                        if (phoneSavedAnim) {
+                            RawGifIcon(
+                                R.raw.anim_success,
+                                Icons.Rounded.CheckCircle,
+                                BrandEmerald,
+                                playOnce = true,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
         item { SectionTitle("Appearance", Icons.Rounded.Palette) }
         item {
             Card(
