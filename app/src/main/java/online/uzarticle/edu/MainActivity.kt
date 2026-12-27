@@ -4,9 +4,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
@@ -19,6 +20,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Article
@@ -48,23 +50,29 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import online.uzarticle.edu.data.AppUpdateInfo
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.MediaItem
+import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.screens.ArticleReaderScreen
 import online.uzarticle.edu.ui.screens.ArticlesScreen
 import online.uzarticle.edu.ui.screens.ChatPlaceholderScreen
+import online.uzarticle.edu.ui.screens.DataStorageScreen
 import online.uzarticle.edu.ui.screens.HomeScreen
 import online.uzarticle.edu.ui.screens.MediaDetailScreen
 import online.uzarticle.edu.ui.screens.MediaScreen
 import online.uzarticle.edu.ui.screens.SettingsScreen
+import online.uzarticle.edu.ui.screens.SpeakingScreen
 import online.uzarticle.edu.ui.theme.ArticleEduTheme
 import online.uzarticle.edu.ui.theme.ThemeMode
 
@@ -80,18 +88,59 @@ private enum class Tab(
     SETTINGS("Settings", Icons.Rounded.Settings, Icons.Outlined.Settings)
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val bm = BiometricManager.from(this)
+        val bioAvailable = bm.canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+        val needLock = bioAvailable && UserStore.isBiometricEnabled(this)
+
         setContent {
-            ArticleEduApp()
+            var unlocked by remember { mutableStateOf(!needLock) }
+            LaunchedEffect(Unit) {
+                if (needLock) {
+                    val prompt = BiometricPrompt(
+                        this@MainActivity,
+                        ContextCompat.getMainExecutor(this@MainActivity),
+                        object : BiometricPrompt.AuthenticationCallback() {
+                            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                unlocked = true
+                            }
+                            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                finish()
+                            }
+                        }
+                    )
+                    val info = BiometricPrompt.PromptInfo.Builder()
+                        .setTitle("Unlock Article Edu")
+                        .setSubtitle("Verify your identity to continue")
+                        .setAllowedAuthenticators(
+                            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                        )
+                        .build()
+                    prompt.authenticate(info)
+                }
+            }
+            if (unlocked) {
+                ArticleEduApp(biometricAvailable = bioAvailable)
+            } else {
+                ArticleEduTheme {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Locked", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+            }
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ArticleEduApp() {
+private fun ArticleEduApp(biometricAvailable: Boolean) {
     val context = LocalContext.current
     var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
     var currentTab by remember { mutableStateOf(Tab.HOME) }
@@ -103,6 +152,8 @@ private fun ArticleEduApp() {
 
     var openedArticle by remember { mutableStateOf<ArticleItem?>(null) }
     var openedMedia by remember { mutableStateOf<MediaItem?>(null) }
+    var showDataStorage by remember { mutableStateOf(false) }
+    var showSpeaking by remember { mutableStateOf(false) }
     var updateDialog by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
     fun loadAll() {
@@ -111,21 +162,13 @@ private fun ArticleEduApp() {
         ArticleApi.fetchJson(
             context = context,
             path = "/v1/articles",
-            onResult = { json, _ ->
-                articles = ArticleApi.parseArticles(json)
-                loading = false
-            },
-            onError = { msg ->
-                errorMsg = msg
-                loading = false
-            }
+            onResult = { json, _ -> articles = ArticleApi.parseArticles(json); loading = false },
+            onError = { msg -> errorMsg = msg; loading = false }
         )
         ArticleApi.fetchJson(
             context = context,
             path = "/v1/media",
-            onResult = { json, _ ->
-                media = ArticleApi.parseMedia(json)
-            },
+            onResult = { json, _ -> media = ArticleApi.parseMedia(json) },
             onError = { _ -> }
         )
     }
@@ -144,9 +187,7 @@ private fun ArticleEduApp() {
                 }
             },
             onError = { msg ->
-                if (manual) {
-                    Toast.makeText(context, "Update check failed: $msg", Toast.LENGTH_SHORT).show()
-                }
+                if (manual) Toast.makeText(context, "Update check failed: $msg", Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -156,13 +197,15 @@ private fun ArticleEduApp() {
         checkUpdates(false)
     }
 
-    BackHandler(enabled = openedArticle != null || openedMedia != null) {
+    val showDetail = openedArticle != null || openedMedia != null || showDataStorage || showSpeaking
+    BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
+        showDataStorage = false
+        showSpeaking = false
     }
 
     ArticleEduTheme(mode = themeMode) {
-        val showDetail = openedArticle != null || openedMedia != null
         Scaffold(
             topBar = {
                 if (!showDetail) {
@@ -216,6 +259,8 @@ private fun ArticleEduApp() {
                 val detailKey = when {
                     openedArticle != null -> "article:${openedArticle!!.id}"
                     openedMedia != null -> "media:${openedMedia!!.id}"
+                    showDataStorage -> "storage"
+                    showSpeaking -> "speaking"
                     else -> "tabs"
                 }
                 AnimatedContent(
@@ -235,12 +280,17 @@ private fun ArticleEduApp() {
                         key.startsWith("article:") && openedArticle != null ->
                             ArticleReaderScreen(article = openedArticle!!, onBack = { openedArticle = null })
                         key.startsWith("media:") && openedMedia != null ->
-                            MediaDetailScreen(item = openedMedia!!, onBack = { openedMedia = null })
-                        else -> Crossfade(
-                            targetState = currentTab,
-                            animationSpec = tween(200),
-                            label = "tab"
-                        ) { tab ->
+                            MediaDetailScreen(
+                                item = openedMedia!!,
+                                allMedia = media,
+                                onSelectMedia = { openedMedia = it },
+                                onBack = { openedMedia = null }
+                            )
+                        key == "storage" ->
+                            DataStorageScreen(onBack = { showDataStorage = false }, onCacheCleared = { loadAll() })
+                        key == "speaking" ->
+                            SpeakingScreen(onBack = { showSpeaking = false })
+                        else -> Crossfade(targetState = currentTab, animationSpec = tween(200), label = "tab") { tab ->
                             when (tab) {
                                 Tab.HOME -> HomeScreen(
                                     articles = articles,
@@ -249,7 +299,9 @@ private fun ArticleEduApp() {
                                     isLoading = loading,
                                     error = errorMsg,
                                     onOpenArticle = { openedArticle = it },
-                                    onOpenMedia = { openedMedia = it }
+                                    onOpenMedia = { openedMedia = it },
+                                    onOpenSpeaking = { showSpeaking = true },
+                                    onOpenDataStorage = { showDataStorage = true }
                                 )
                                 Tab.ARTICLES -> ArticlesScreen(
                                     articles = articles,
@@ -268,7 +320,9 @@ private fun ArticleEduApp() {
                                     themeMode = themeMode,
                                     onThemeChange = { themeMode = it },
                                     onCheckUpdates = { checkUpdates(true) },
-                                    onCacheCleared = { loadAll() }
+                                    onOpenDataStorage = { showDataStorage = true },
+                                    onOpenSpeaking = { showSpeaking = true },
+                                    biometricAvailable = biometricAvailable
                                 )
                             }
                         }
@@ -286,17 +340,11 @@ private fun ArticleEduApp() {
                 confirmButton = {
                     TextButton(onClick = {
                         updateDialog = null
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upd.apkUrl)))
-                        }
-                    }) {
-                        Text("Update")
-                    }
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upd.apkUrl))) }
+                    }) { Text("Update") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { updateDialog = null }) {
-                        Text("Later")
-                    }
+                    TextButton(onClick = { updateDialog = null }) { Text("Later") }
                 }
             )
         }
