@@ -7,11 +7,33 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Article
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -27,6 +49,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -44,12 +68,16 @@ import online.uzarticle.edu.ui.screens.SettingsScreen
 import online.uzarticle.edu.ui.theme.ArticleEduTheme
 import online.uzarticle.edu.ui.theme.ThemeMode
 
-private enum class Tab(val label: String) {
-    HOME("Home"),
-    ARTICLES("Articles"),
-    MEDIA("Media"),
-    CHAT("Chat"),
-    SETTINGS("Settings")
+private enum class Tab(
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+) {
+    HOME("Home", Icons.Rounded.Home, Icons.Outlined.Home),
+    ARTICLES("Articles", Icons.Rounded.Article, Icons.Outlined.Article),
+    MEDIA("Media", Icons.Rounded.PlayCircle, Icons.Outlined.PlayCircle),
+    CHAT("Chat", Icons.Rounded.Forum, Icons.Outlined.Forum),
+    SETTINGS("Settings", Icons.Rounded.Settings, Icons.Outlined.Settings)
 }
 
 class MainActivity : ComponentActivity() {
@@ -158,14 +186,23 @@ private fun ArticleEduApp() {
                 if (!showDetail) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
                         Tab.values().forEach { tab ->
+                            val selected = currentTab == tab
+                            val scale by animateFloatAsState(
+                                targetValue = if (selected) 1.15f else 1f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                ),
+                                label = "navScale"
+                            )
                             NavigationBarItem(
-                                selected = currentTab == tab,
+                                selected = selected,
                                 onClick = { currentTab = tab },
                                 icon = {
-                                    Text(
-                                        text = tab.label.take(1),
-                                        fontSize = 14.sp,
-                                        fontWeight = if (currentTab == tab) FontWeight.Bold else FontWeight.Normal
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label,
+                                        modifier = Modifier.scale(scale)
                                     )
                                 },
                                 label = { Text(tab.label, fontSize = 11.sp) }
@@ -176,41 +213,64 @@ private fun ArticleEduApp() {
             }
         ) { innerPadding ->
             Box(modifier = Modifier.padding(innerPadding)) {
-                val art = openedArticle
-                val med = openedMedia
-                when {
-                    art != null -> ArticleReaderScreen(article = art, onBack = { openedArticle = null })
-                    med != null -> MediaDetailScreen(item = med, onBack = { openedMedia = null })
-                    else -> Crossfade(targetState = currentTab, label = "tab") { tab ->
-                        when (tab) {
-                            Tab.HOME -> HomeScreen(
-                                articles = articles,
-                                media = media,
-                                trafficText = ArticleApi.formatBytes(ArticleApi.getUidTrafficBytes()),
-                                isLoading = loading,
-                                error = errorMsg,
-                                onOpenArticle = { openedArticle = it },
-                                onOpenMedia = { openedMedia = it }
-                            )
-                            Tab.ARTICLES -> ArticlesScreen(
-                                articles = articles,
-                                isLoading = loading,
-                                error = errorMsg,
-                                onOpenArticle = { openedArticle = it }
-                            )
-                            Tab.MEDIA -> MediaScreen(
-                                media = media,
-                                isLoading = loading,
-                                error = errorMsg,
-                                onOpenMedia = { openedMedia = it }
-                            )
-                            Tab.CHAT -> ChatPlaceholderScreen()
-                            Tab.SETTINGS -> SettingsScreen(
-                                themeMode = themeMode,
-                                onThemeChange = { themeMode = it },
-                                onCheckUpdates = { checkUpdates(true) },
-                                onCacheCleared = { loadAll() }
-                            )
+                val detailKey = when {
+                    openedArticle != null -> "article:${openedArticle!!.id}"
+                    openedMedia != null -> "media:${openedMedia!!.id}"
+                    else -> "tabs"
+                }
+                AnimatedContent(
+                    targetState = detailKey,
+                    transitionSpec = {
+                        if (targetState != "tabs") {
+                            (slideInHorizontally(tween(240)) { it / 3 } + fadeIn(tween(220))) togetherWith
+                                (slideOutHorizontally(tween(200)) { -it / 6 } + fadeOut(tween(180)))
+                        } else {
+                            (slideInHorizontally(tween(220)) { -it / 6 } + fadeIn(tween(200))) togetherWith
+                                (slideOutHorizontally(tween(220)) { it / 3 } + fadeOut(tween(180)))
+                        }
+                    },
+                    label = "detailNav"
+                ) { key ->
+                    when {
+                        key.startsWith("article:") && openedArticle != null ->
+                            ArticleReaderScreen(article = openedArticle!!, onBack = { openedArticle = null })
+                        key.startsWith("media:") && openedMedia != null ->
+                            MediaDetailScreen(item = openedMedia!!, onBack = { openedMedia = null })
+                        else -> Crossfade(
+                            targetState = currentTab,
+                            animationSpec = tween(200),
+                            label = "tab"
+                        ) { tab ->
+                            when (tab) {
+                                Tab.HOME -> HomeScreen(
+                                    articles = articles,
+                                    media = media,
+                                    trafficText = ArticleApi.formatBytes(ArticleApi.getUidTrafficBytes()),
+                                    isLoading = loading,
+                                    error = errorMsg,
+                                    onOpenArticle = { openedArticle = it },
+                                    onOpenMedia = { openedMedia = it }
+                                )
+                                Tab.ARTICLES -> ArticlesScreen(
+                                    articles = articles,
+                                    isLoading = loading,
+                                    error = errorMsg,
+                                    onOpenArticle = { openedArticle = it }
+                                )
+                                Tab.MEDIA -> MediaScreen(
+                                    media = media,
+                                    isLoading = loading,
+                                    error = errorMsg,
+                                    onOpenMedia = { openedMedia = it }
+                                )
+                                Tab.CHAT -> ChatPlaceholderScreen()
+                                Tab.SETTINGS -> SettingsScreen(
+                                    themeMode = themeMode,
+                                    onThemeChange = { themeMode = it },
+                                    onCheckUpdates = { checkUpdates(true) },
+                                    onCacheCleared = { loadAll() }
+                                )
+                            }
                         }
                     }
                 }
