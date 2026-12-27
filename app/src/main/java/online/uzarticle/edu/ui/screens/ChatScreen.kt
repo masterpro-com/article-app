@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +77,7 @@ fun ChatScreen(
     onCloseRoom: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf(UserStore.getToken(context)) }
         var rooms by remember { mutableStateOf<List<ChatRoom>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -134,7 +136,19 @@ fun ChatScreen(
                         }
                         Button(
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = { OAuthHelper.openGoogleSignIn(context) }
+                            onClick = {
+                                OAuthHelper.signInWithGoogleNative(
+                                    context = context,
+                                    scope = scope,
+                                    onSuccess = { name ->
+                                        token = UserStore.getToken(context)
+                                        Toast.makeText(context, "Welcome, $name", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onError = { err ->
+                                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            }
                         ) {
                             Text("Sign in with Google")
                         }

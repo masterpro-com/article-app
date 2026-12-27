@@ -84,6 +84,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -844,6 +845,7 @@ fun SettingsScreen(
     biometricAvailable: Boolean
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var phoneInput by remember { mutableStateOf(UserStore.getPhone(context)) }
     var signedInName by remember { mutableStateOf(UserStore.getDisplayName(context)) }
     var isSignedIn by remember { mutableStateOf(UserStore.getToken(context).isNotBlank()) }
@@ -864,7 +866,20 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { OAuthHelper.openGoogleSignIn(context) }
+                        onClick = {
+                            OAuthHelper.signInWithGoogleNative(
+                                context = context,
+                                scope = scope,
+                                onSuccess = { name ->
+                                    isSignedIn = true
+                                    signedInName = name
+                                    Toast.makeText(context, "Welcome, $name", Toast.LENGTH_SHORT).show()
+                                },
+                                onError = { err ->
+                                    Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                        }
                     ) {
                         Text("Sign in with Google")
                     }
