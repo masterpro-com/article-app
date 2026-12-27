@@ -112,17 +112,7 @@ import online.uzarticle.edu.ui.theme.ThemeMode
 
 @Composable
 private fun StaggeredItem(index: Int, content: @Composable () -> Unit) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay((index.coerceAtMost(8) * 30).toLong())
-        visible = true
-    }
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 5 }
-    ) {
-        content()
-    }
+    content()
 }
 
 @Composable
@@ -205,14 +195,14 @@ fun HomeScreen(
 
         if (articles.isNotEmpty()) {
             item { SectionTitle("Latest Articles", Icons.Rounded.Article) }
-            itemsIndexed(articles.take(3)) { idx, item ->
+            itemsIndexed(articles.take(3), key = { _, it -> "h_art_${it.id}" }) { idx, item ->
                 StaggeredItem(idx + 2) { ArticleCard(item) { onOpenArticle(item) } }
             }
         }
 
         if (media.isNotEmpty()) {
             item { SectionTitle("Featured Media", Icons.Rounded.PlayCircle) }
-            itemsIndexed(media.take(2)) { idx, item ->
+            itemsIndexed(media.take(2), key = { _, it -> "h_med_${it.id}" }) { idx, item ->
                 StaggeredItem(idx + 5) { YouTubeMediaCard(item) { onOpenMedia(item) } }
             }
         }
@@ -238,7 +228,7 @@ fun ArticlesScreen(
         } else if (articles.isEmpty()) {
             item { Text("No articles synced yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        itemsIndexed(articles) { idx, item ->
+        itemsIndexed(articles, key = { _, it -> it.id }) { idx, item ->
             StaggeredItem(idx) { ArticleCard(item) { onOpenArticle(item) } }
         }
     }
@@ -253,8 +243,8 @@ fun ArticleReaderScreen(
     // FIX: separate playLikeAnim / playSaveAnim so GIF NEVER replays when re-entering an already liked/saved article!
     var liked by remember(article.id) { mutableStateOf(UserStore.isLiked(context, "art_${article.id}")) }
     var saved by remember(article.id) { mutableStateOf(UserStore.isBookmarked(context, "art_${article.id}")) }
-    var playLikeAnim by remember(article.id) { mutableStateOf(false) }
-    var playSaveAnim by remember(article.id) { mutableStateOf(false) }
+    var playLikeTrigger by remember(article.id) { mutableStateOf(0) }
+    var playSaveTrigger by remember(article.id) { mutableStateOf(0) }
 
     var highlights by remember(article.id) { mutableStateOf(UserStore.getHighlights(context, article.id)) }
     var hlInput by remember { mutableStateOf("") }
@@ -275,10 +265,10 @@ fun ArticleReaderScreen(
             IconButton(onClick = {
                 val nowLiked = UserStore.toggleLike(context, "art_${article.id}")
                 liked = nowLiked
-                playLikeAnim = nowLiked
+                playLikeTrigger = if (nowLiked) playLikeTrigger + 1 else 0
             }) {
-                if (liked && playLikeAnim) {
-                    RawGifIcon(R.raw.anim_like, Icons.Rounded.Favorite, Color(0xFFE11D48), playOnce = true, modifier = Modifier.size(26.dp))
+                if (liked && playLikeTrigger > 0) {
+                    RawGifIcon(R.raw.anim_like, Icons.Rounded.Favorite, Color(0xFFE11D48), playTrigger = playLikeTrigger, modifier = Modifier.size(26.dp))
                 } else {
                     Icon(
                         imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -290,11 +280,11 @@ fun ArticleReaderScreen(
             IconButton(onClick = {
                 val nowSaved = UserStore.toggleBookmark(context, "art_${article.id}")
                 saved = nowSaved
-                playSaveAnim = nowSaved
+                playSaveTrigger = if (nowSaved) playSaveTrigger + 1 else 0
                 Toast.makeText(context, if (nowSaved) "Saved offline" else "Removed from saved", Toast.LENGTH_SHORT).show()
             }) {
-                if (saved && playSaveAnim) {
-                    RawGifIcon(R.raw.anim_bookmark, Icons.Rounded.Bookmark, MaterialTheme.colorScheme.primary, playOnce = true, modifier = Modifier.size(26.dp))
+                if (saved && playSaveTrigger > 0) {
+                    RawGifIcon(R.raw.anim_bookmark, Icons.Rounded.Bookmark, MaterialTheme.colorScheme.primary, playTrigger = playSaveTrigger, modifier = Modifier.size(26.dp))
                 } else {
                     Icon(
                         imageVector = if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
@@ -428,7 +418,7 @@ fun MediaScreen(
         } else if (media.isEmpty()) {
             item { Text("No media lessons synced yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        itemsIndexed(media) { idx, item ->
+        itemsIndexed(media, key = { _, it -> it.id }) { idx, item ->
             StaggeredItem(idx) { YouTubeMediaCard(item) { onOpenMedia(item) } }
         }
     }
@@ -546,8 +536,8 @@ fun MediaDetailScreen(
     val context = LocalContext.current
     var liked by remember(item.id) { mutableStateOf(UserStore.isLiked(context, "med_${item.id}")) }
     var saved by remember(item.id) { mutableStateOf(UserStore.isBookmarked(context, "med_${item.id}")) }
-    var playLikeAnim by remember(item.id) { mutableStateOf(false) }
-    var playSaveAnim by remember(item.id) { mutableStateOf(false) }
+    var playLikeTrigger by remember(item.id) { mutableStateOf(0) }
+    var playSaveTrigger by remember(item.id) { mutableStateOf(0) }
 
     var playing by remember(item.id) { mutableStateOf(false) }
     var preparing by remember(item.id) { mutableStateOf(false) }
@@ -694,13 +684,13 @@ fun MediaDetailScreen(
                         onClick = {
                             val nowLiked = UserStore.toggleLike(context, "med_${item.id}")
                             liked = nowLiked
-                            playLikeAnim = nowLiked
+                            playLikeTrigger = if (nowLiked) playLikeTrigger + 1 else 0
                         },
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
                     ) {
-                        if (liked && playLikeAnim) {
-                            RawGifIcon(R.raw.anim_like, Icons.Rounded.Favorite, Color(0xFFE11D48), playOnce = true, modifier = Modifier.size(20.dp))
+                        if (liked && playLikeTrigger > 0) {
+                            RawGifIcon(R.raw.anim_like, Icons.Rounded.Favorite, Color(0xFFE11D48), playTrigger = playLikeTrigger, modifier = Modifier.size(20.dp))
                         } else {
                             Icon(
                                 if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -716,13 +706,13 @@ fun MediaDetailScreen(
                         onClick = {
                             val nowSaved = UserStore.toggleBookmark(context, "med_${item.id}")
                             saved = nowSaved
-                            playSaveAnim = nowSaved
+                            playSaveTrigger = if (nowSaved) playSaveTrigger + 1 else 0
                         },
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
                     ) {
-                        if (saved && playSaveAnim) {
-                            RawGifIcon(R.raw.anim_bookmark, Icons.Rounded.Bookmark, MaterialTheme.colorScheme.primary, playOnce = true, modifier = Modifier.size(20.dp))
+                        if (saved && playSaveTrigger > 0) {
+                            RawGifIcon(R.raw.anim_bookmark, Icons.Rounded.Bookmark, MaterialTheme.colorScheme.primary, playTrigger = playSaveTrigger, modifier = Modifier.size(20.dp))
                         } else {
                             Icon(
                                 if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
@@ -802,7 +792,7 @@ fun MediaDetailScreen(
 
             if (upNext.isNotEmpty()) {
                 item { SectionTitle("Up Next", Icons.Rounded.PlayCircle) }
-                items(upNext) { nextItem ->
+                items(upNext, key = { "next_${it.id}" }) { nextItem ->
                     YouTubeMediaCard(nextItem) { onSelectMedia(nextItem) }
                 }
             }
@@ -836,7 +826,7 @@ fun ChatPlaceholderScreen() {
         Button(onClick = {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/UzArticleOnline"))) }
         }) {
-            RawGifIcon(R.raw.anim_send, Icons.AutoMirrored.Rounded.Send, Color.White, playOnce = false, modifier = Modifier.size(22.dp))
+            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text("Open @UzArticleOnline")
         }
@@ -854,6 +844,8 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var phoneInput by remember { mutableStateOf(UserStore.getPhone(context)) }
+    var tokenInput by remember { mutableStateOf(UserStore.getToken(context)) }
+    var authStatus by remember { mutableStateOf(UserStore.getDisplayName(context).let { if (it.isNotBlank()) "Connected: $it" else "Not connected" }) }
     var phoneSavedAnim by remember { mutableStateOf(false) }
     var bioEnabled by remember { mutableStateOf(UserStore.isBiometricEnabled(context)) }
 
@@ -899,8 +891,41 @@ fun SettingsScreen(
                             Text("Save Number")
                         }
                         if (phoneSavedAnim) {
-                            RawGifIcon(R.raw.anim_success, Icons.Rounded.CheckCircle, BrandEmerald, playOnce = true, modifier = Modifier.size(28.dp))
+                            RawGifIcon(R.raw.anim_success, Icons.Rounded.CheckCircle, BrandEmerald, playTrigger = 1, modifier = Modifier.size(28.dp))
                         }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it },
+                        label = { Text("24/7 API Bearer Token") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            val clean = tokenInput.trim()
+                            UserStore.setToken(context, clean)
+                            if (clean.isBlank()) {
+                                UserStore.setDisplayName(context, "")
+                                authStatus = "Disconnected"
+                                Toast.makeText(context, "Token cleared", Toast.LENGTH_SHORT).show()
+                            } else {
+                                authStatus = "Verifying..."
+                                ArticleApi.verifyToken(
+                                    context = context,
+                                    onResult = { u ->
+                                        authStatus = "Connected: ${u.name} (${u.role})"
+                                        Toast.makeText(context, "Verified as ${u.name}", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onError = { err ->
+                                        authStatus = "Error: $err"
+                                        Toast.makeText(context, "Verify failed: $err", Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            }
+                        }) { Text("Save & Verify") }
+                        Text(authStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

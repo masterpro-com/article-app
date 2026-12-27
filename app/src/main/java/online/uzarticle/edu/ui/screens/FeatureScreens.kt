@@ -183,7 +183,7 @@ fun DataStorageScreen(
                         Text("Clear Cache")
                     }
                     if (clearedAnim) {
-                        RawGifIcon(R.raw.anim_success, Icons.Rounded.CheckCircle, BrandEmerald, playOnce = true, modifier = Modifier.size(28.dp))
+                        RawGifIcon(R.raw.anim_success, Icons.Rounded.CheckCircle, BrandEmerald, playTrigger = 1, modifier = Modifier.size(28.dp))
                     }
                 }
             }

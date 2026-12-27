@@ -27,3 +27,31 @@ data class AppUpdateInfo(
     val notes: String,
     val apkUrl: String
 )
+
+data class AuthUser(
+    val id: String,
+    val name: String,
+    val username: String,
+    val phone: String,
+    val role: String
+)
+
+data class ChatRoom(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val type: String,
+    val count: Int,
+    val lastMessage: String,
+    val lastTime: String
+)
+
+data class ChatMessage(
+    val id: String,
+    val room: String,
+    val senderId: String,
+    val senderName: String,
+    val isMine: Boolean,
+    val text: String,
+    val createdAt: String
+)

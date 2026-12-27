@@ -19,19 +19,29 @@ object ArticleApi {
     private val exec = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
 
+    // Pre-compiled regexes to avoid lag on every item parse
+    private val RX_BR = Regex("(?i)<br\\s*/?>")
+    private val RX_P_END = Regex("(?i)</p>")
+    private val RX_H_END = Regex("(?i)</h[1-6]>")
+    private val RX_LI_START = Regex("(?i)<li>")
+    private val RX_LI_END = Regex("(?i)</li>")
+    private val RX_TAG = Regex("<[^>]+>")
+
     fun fetchJson(
         context: Context,
         path: String,
+        useCache: Boolean = true,
         onResult: (json: String, fromCache: Boolean) -> Unit,
         onError: (String) -> Unit
     ) {
         val appCtx = context.applicationContext
         val prefs = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val cached = prefs.getString(path, null)
+        val cached = if (useCache) prefs.getString(path, null) else null
         if (cached != null) {
             main.post { onResult(cached, true) }
         }
 
+        val token = UserStore.getToken(appCtx)
         exec.execute {
             var conn: HttpURLConnection? = null
             try {
@@ -41,14 +51,21 @@ object ArticleApi {
                     readTimeout = 12000
                     requestMethod = "GET"
                     setRequestProperty("Accept", "application/json")
+                    if (token.isNotBlank()) {
+                        setRequestProperty("Authorization", "Bearer $token")
+                    }
                 }
                 val code = conn.responseCode
-                if (code !in 200..299) throw RuntimeException("HTTP $code")
-                val body = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }?.trim() ?: ""
+                if (code !in 200..299) {
+                    val errText = runCatching { JSONObject(body).optString("error") }.getOrDefault("")
+                    throw RuntimeException(if (errText.isNotBlank()) errText else "HTTP $code")
+                }
                 if (!body.startsWith("{") && !body.startsWith("[")) {
                     throw RuntimeException("Invalid JSON response")
                 }
-                prefs.edit().putString(path, body).apply()
+                if (useCache) prefs.edit().putString(path, body).apply()
                 main.post { onResult(body, false) }
             } catch (e: Exception) {
                 if (cached == null) {
@@ -60,9 +77,255 @@ object ArticleApi {
         }
     }
 
+    fun postJsonAuth(
+        context: Context,
+        path: String,
+        payload: JSONObject,
+        onResult: (json: String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val appCtx = context.applicationContext
+        val token = UserStore.getToken(appCtx)
+        exec.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                val url = URL(BASE_URL + path)
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 12000
+                    requestMethod = "POST"
+                    doOutput = true
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    if (token.isNotBlank()) {
+                        setRequestProperty("Authorization", "Bearer $token")
+                    }
+                }
+                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }?.trim() ?: ""
+                if (code !in 200..299) {
+                    val errText = runCatching { JSONObject(body).optString("error") }.getOrDefault("")
+                    throw RuntimeException(if (errText.isNotBlank()) errText else "HTTP $code")
+                }
+                main.post { onResult(body) }
+            } catch (e: Exception) {
+                main.post { onError(e.message ?: "Network error") }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    /** Parses articles off the main thread for smooth scrolling and instant startup. */
+    fun fetchParsedArticles(
+        context: Context,
+        onResult: (items: List<ArticleItem>, fromCache: Boolean) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val path = "/v1/articles"
+        exec.execute {
+            val cached = prefs.getString(path, null)
+            if (cached != null) {
+                val parsed = parseArticles(cached)
+                main.post { onResult(parsed, true) }
+            }
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 12000
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) throw RuntimeException("HTTP $code")
+                val body = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+                if (!body.startsWith("{") && !body.startsWith("[")) throw RuntimeException("Invalid JSON")
+                prefs.edit().putString(path, body).apply()
+                val parsed = parseArticles(body)
+                main.post { onResult(parsed, false) }
+            } catch (e: Exception) {
+                if (cached == null) main.post { onError(e.message ?: "Network error") }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    /** Parses media off the main thread. */
+    fun fetchParsedMedia(
+        context: Context,
+        onResult: (items: List<MediaItem>, fromCache: Boolean) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val path = "/v1/media"
+        exec.execute {
+            val cached = prefs.getString(path, null)
+            if (cached != null) {
+                val parsed = parseMedia(cached)
+                main.post { onResult(parsed, true) }
+            }
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 12000
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) throw RuntimeException("HTTP $code")
+                val body = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+                if (!body.startsWith("{") && !body.startsWith("[")) throw RuntimeException("Invalid JSON")
+                prefs.edit().putString(path, body).apply()
+                val parsed = parseMedia(body)
+                main.post { onResult(parsed, false) }
+            } catch (e: Exception) {
+                if (cached == null) main.post { onError(e.message ?: "Network error") }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    fun verifyToken(
+        context: Context,
+        onResult: (AuthUser) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        fetchJson(
+            context = context,
+            path = "/v1/me",
+            useCache = false,
+            onResult = { json, _ ->
+                val user = parseAuthUser(json)
+                if (user != null) {
+                    UserStore.setDisplayName(context, user.name)
+                    if (user.phone.isNotBlank()) UserStore.setPhone(context, user.phone)
+                    onResult(user)
+                } else {
+                    onError("Invalid user response")
+                }
+            },
+            onError = onError
+        )
+    }
+
+    fun fetchChatRooms(
+        context: Context,
+        onResult: (List<ChatRoom>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        fetchJson(
+            context = context,
+            path = "/v1/chats",
+            useCache = false,
+            onResult = { json, _ -> onResult(parseChatRooms(json)) },
+            onError = onError
+        )
+    }
+
+    fun fetchChatMessages(
+        context: Context,
+        roomId: String,
+        onResult: (List<ChatMessage>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        fetchJson(
+            context = context,
+            path = "/v1/chats/$roomId/messages",
+            useCache = true,
+            onResult = { json, _ -> onResult(parseChatMessages(json)) },
+            onError = onError
+        )
+    }
+
+    fun sendChatMessage(
+        context: Context,
+        roomId: String,
+        text: String,
+        onResult: (ChatMessage?) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val payload = JSONObject().put("text", text)
+        postJsonAuth(
+            context = context,
+            path = "/v1/chats/$roomId/messages",
+            payload = payload,
+            onResult = { json ->
+                val msgObj = runCatching { JSONObject(json).optJSONObject("message") }.getOrNull()
+                onResult(msgObj?.let { parseSingleMessage(it) })
+            },
+            onError = onError
+        )
+    }
+
+    fun parseAuthUser(rawJson: String): AuthUser? {
+        return try {
+            val u = JSONObject(rawJson).optJSONObject("user") ?: return null
+            AuthUser(
+                id = u.optString("id"),
+                name = u.optString("name", "Student"),
+                username = u.optString("username", ""),
+                phone = u.optString("phone", ""),
+                role = u.optString("role", "user")
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun parseChatRooms(rawJson: String): List<ChatRoom> {
+        val arr = extractArray(rawJson, "rooms")
+        val out = ArrayList<ChatRoom>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(
+                ChatRoom(
+                    id = o.optString("id", "room_$i"),
+                    title = o.optString("title", "Chat"),
+                    subtitle = o.optString("subtitle", ""),
+                    type = o.optString("type", "chat"),
+                    count = o.optInt("count", 0),
+                    lastMessage = o.optString("last_message", ""),
+                    lastTime = o.optString("last_time", "")
+                )
+            )
+        }
+        return out
+    }
+
+    fun parseChatMessages(rawJson: String): List<ChatMessage> {
+        val arr = extractArray(rawJson, "messages")
+        val out = ArrayList<ChatMessage>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(parseSingleMessage(o))
+        }
+        return out
+    }
+
+    private fun parseSingleMessage(o: JSONObject): ChatMessage {
+        return ChatMessage(
+            id = o.optString("id", "${System.currentTimeMillis()}"),
+            room = o.optString("room", ""),
+            senderId = o.optString("sender_id", ""),
+            senderName = o.optString("sender_name", "User"),
+            isMine = o.optBoolean("is_mine", false),
+            text = o.optString("text", ""),
+            createdAt = o.optString("created_at", "")
+        )
+    }
+
     fun parseArticles(rawJson: String): List<ArticleItem> {
         val arr = extractArray(rawJson, "articles")
-        val out = mutableListOf<ArticleItem>()
+        val out = ArrayList<ArticleItem>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val content = firstNonEmpty(
@@ -95,7 +358,7 @@ object ArticleApi {
 
     fun parseMedia(rawJson: String): List<MediaItem> {
         val arr = extractArray(rawJson, "media")
-        val out = mutableListOf<MediaItem>()
+        val out = ArrayList<MediaItem>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             out.add(
@@ -119,7 +382,7 @@ object ArticleApi {
             val obj = JSONObject(rawJson).optJSONObject("update") ?: return null
             AppUpdateInfo(
                 latestCode = obj.optInt("latest_version_code", 1),
-                latestName = obj.optString("latest_version_name", "0.1.0"),
+                latestName = obj.optString("latest_version_name", "0.5.0"),
                 notes = obj.optString("notes", "A new version is available."),
                 apkUrl = obj.optString("apk_url", "https://uzarticle.online")
             )
@@ -160,13 +423,14 @@ object ArticleApi {
     }
 
     fun stripHtml(html: String): String {
+        if (html.isEmpty() || !html.contains('<') && !html.contains('&')) return html.trim()
         return html
-            .replace(Regex("(?i)<br\\s*/?>"), "\n")
-            .replace(Regex("(?i)</p>"), "\n\n")
-            .replace(Regex("(?i)</h[1-6]>"), "\n\n")
-            .replace(Regex("(?i)<li>"), "• ")
-            .replace(Regex("(?i)</li>"), "\n")
-            .replace(Regex("<[^>]+>"), "")
+            .replace(RX_BR, "\n")
+            .replace(RX_P_END, "\n\n")
+            .replace(RX_H_END, "\n\n")
+            .replace(RX_LI_START, "• ")
+            .replace(RX_LI_END, "\n")
+            .replace(RX_TAG, "")
             .replace("&nbsp;", " ")
             .replace("&amp;", "&")
             .replace("&lt;", "<")

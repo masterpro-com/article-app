@@ -62,11 +62,12 @@ import androidx.fragment.app.FragmentActivity
 import online.uzarticle.edu.data.AppUpdateInfo
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
+import online.uzarticle.edu.data.ChatRoom
 import online.uzarticle.edu.data.MediaItem
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.screens.ArticleReaderScreen
 import online.uzarticle.edu.ui.screens.ArticlesScreen
-import online.uzarticle.edu.ui.screens.ChatPlaceholderScreen
+import online.uzarticle.edu.ui.screens.ChatScreen
 import online.uzarticle.edu.ui.screens.DataStorageScreen
 import online.uzarticle.edu.ui.screens.HomeScreen
 import online.uzarticle.edu.ui.screens.MediaDetailScreen
@@ -152,6 +153,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean) {
 
     var openedArticle by remember { mutableStateOf<ArticleItem?>(null) }
     var openedMedia by remember { mutableStateOf<MediaItem?>(null) }
+    var openedChatRoom by remember { mutableStateOf<ChatRoom?>(null) }
     var showDataStorage by remember { mutableStateOf(false) }
     var showSpeaking by remember { mutableStateOf(false) }
     var updateDialog by remember { mutableStateOf<AppUpdateInfo?>(null) }
@@ -159,16 +161,14 @@ private fun ArticleEduApp(biometricAvailable: Boolean) {
     fun loadAll() {
         loading = true
         errorMsg = null
-        ArticleApi.fetchJson(
+        ArticleApi.fetchParsedArticles(
             context = context,
-            path = "/v1/articles",
-            onResult = { json, _ -> articles = ArticleApi.parseArticles(json); loading = false },
+            onResult = { items, _ -> articles = items; loading = false },
             onError = { msg -> errorMsg = msg; loading = false }
         )
-        ArticleApi.fetchJson(
+        ArticleApi.fetchParsedMedia(
             context = context,
-            path = "/v1/media",
-            onResult = { json, _ -> media = ArticleApi.parseMedia(json) },
+            onResult = { items, _ -> media = items },
             onError = { _ -> }
         )
     }
@@ -197,10 +197,11 @@ private fun ArticleEduApp(biometricAvailable: Boolean) {
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || showDataStorage || showSpeaking
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
+        openedChatRoom = null
         showDataStorage = false
         showSpeaking = false
     }
@@ -259,6 +260,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean) {
                 val detailKey = when {
                     openedArticle != null -> "article:${openedArticle!!.id}"
                     openedMedia != null -> "media:${openedMedia!!.id}"
+                    openedChatRoom != null -> "chat:${openedChatRoom!!.id}"
                     showDataStorage -> "storage"
                     showSpeaking -> "speaking"
                     else -> "tabs"
@@ -286,16 +288,18 @@ private fun ArticleEduApp(biometricAvailable: Boolean) {
                                 onSelectMedia = { openedMedia = it },
                                 onBack = { openedMedia = null }
                             )
+                        key.startsWith("chat:") && openedChatRoom != null ->
+                            ChatScreen(openedRoom = openedChatRoom, onOpenRoom = { openedChatRoom = it }, onCloseRoom = { openedChatRoom = null })
                         key == "storage" ->
                             DataStorageScreen(onBack = { showDataStorage = false }, onCacheCleared = { loadAll() })
                         key == "speaking" ->
                             SpeakingScreen(onBack = { showSpeaking = false })
-                        else -> Crossfade(targetState = currentTab, animationSpec = tween(200), label = "tab") { tab ->
+                        else -> Crossfade(targetState = currentTab, animationSpec = tween(140), label = "tab") { tab ->
                             when (tab) {
                                 Tab.HOME -> HomeScreen(
                                     articles = articles,
                                     media = media,
-                                    trafficText = ArticleApi.formatBytes(ArticleApi.getUidTrafficBytes()),
+                                    trafficText = remember(loading, articles.size, media.size) { ArticleApi.formatBytes(ArticleApi.getUidTrafficBytes()) },
                                     isLoading = loading,
                                     error = errorMsg,
                                     onOpenArticle = { openedArticle = it },
@@ -315,7 +319,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean) {
                                     error = errorMsg,
                                     onOpenMedia = { openedMedia = it }
                                 )
-                                Tab.CHAT -> ChatPlaceholderScreen()
+                                Tab.CHAT -> ChatScreen(openedRoom = openedChatRoom, onOpenRoom = { openedChatRoom = it }, onCloseRoom = { openedChatRoom = null })
                                 Tab.SETTINGS -> SettingsScreen(
                                     themeMode = themeMode,
                                     onThemeChange = { themeMode = it },
