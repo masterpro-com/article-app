@@ -68,6 +68,7 @@ import online.uzarticle.edu.data.OAuthHelper
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.screens.ArticleReaderScreen
 import online.uzarticle.edu.ui.screens.ArticlesScreen
+import online.uzarticle.edu.ui.screens.AuthGateScreen
 import online.uzarticle.edu.ui.screens.ChatScreen
 import online.uzarticle.edu.ui.screens.DataStorageScreen
 import online.uzarticle.edu.ui.screens.HomeScreen
@@ -144,7 +145,17 @@ class MainActivity : FragmentActivity() {
                 }
             }
             if (unlocked) {
-                ArticleEduApp(biometricAvailable = bioAvailable)
+                val signedIn = authEpoch.value >= 0 && UserStore.getToken(this@MainActivity).isNotBlank()
+                if (signedIn) {
+                    ArticleEduApp(
+                        biometricAvailable = bioAvailable,
+                        onSignedOut = { authEpoch.value += 1 }
+                    )
+                } else {
+                    ArticleEduTheme {
+                        AuthGateScreen(onAuthenticated = { authEpoch.value += 1 })
+                    }
+                }
             } else {
                 ArticleEduTheme {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -158,7 +169,7 @@ class MainActivity : FragmentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ArticleEduApp(biometricAvailable: Boolean) {
+private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) {
     val context = LocalContext.current
     var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
     var currentTab by remember { mutableStateOf(Tab.HOME) }
@@ -248,22 +259,13 @@ private fun ArticleEduApp(biometricAvailable: Boolean) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
                         Tab.values().forEach { tab ->
                             val selected = currentTab == tab
-                            val scale by animateFloatAsState(
-                                targetValue = if (selected) 1.15f else 1f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                ),
-                                label = "navScale"
-                            )
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { currentTab = tab },
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label,
-                                        modifier = Modifier.scale(scale)
+                                        contentDescription = tab.label
                                     )
                                 },
                                 label = { Text(tab.label, fontSize = 11.sp) }
@@ -311,8 +313,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean) {
                             DataStorageScreen(onBack = { showDataStorage = false }, onCacheCleared = { loadAll() })
                         key == "speaking" ->
                             SpeakingScreen(onBack = { showSpeaking = false })
-                        else -> Crossfade(targetState = currentTab, animationSpec = tween(140), label = "tab") { tab ->
-                            when (tab) {
+                        else -> when (currentTab) {
                                 Tab.HOME -> HomeScreen(
                                     articles = articles,
                                     media = media,
@@ -343,10 +344,10 @@ private fun ArticleEduApp(biometricAvailable: Boolean) {
                                     onCheckUpdates = { checkUpdates(true) },
                                     onOpenDataStorage = { showDataStorage = true },
                                     onOpenSpeaking = { showSpeaking = true },
-                                    biometricAvailable = biometricAvailable
+                                    biometricAvailable = biometricAvailable,
+                                    onSignedOut = onSignedOut
                                 )
                             }
-                        }
                     }
                 }
             }

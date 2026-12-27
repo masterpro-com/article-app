@@ -842,7 +842,8 @@ fun SettingsScreen(
     onCheckUpdates: () -> Unit,
     onOpenDataStorage: () -> Unit,
     onOpenSpeaking: () -> Unit,
-    biometricAvailable: Boolean
+    biometricAvailable: Boolean,
+    onSignedOut: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -922,11 +923,11 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedButton(onClick = {
-                                UserStore.setToken(context, "")
-                                UserStore.setDisplayName(context, "")
+                                UserStore.signOut(context)
                                 isSignedIn = false
                                 signedInName = ""
                                 Toast.makeText(context, "Signed out", Toast.LENGTH_SHORT).show()
+                                onSignedOut()
                             }) { Text("Sign Out") }
                         }
                     }

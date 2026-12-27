@@ -11,112 +11,179 @@ data class HighlightItem(
     val colorKey: String
 )
 
+/**
+ * In-memory cached SharedPreferences store so UI recompositions and scrolling never block on disk I/O.
+ */
 object UserStore {
     private const val PREFS = "article_edu_user"
     private const val KEY_LIKED = "liked_ids"
     private const val KEY_BOOKMARKED = "bookmarked_ids"
     private const val KEY_PHONE = "phone_number"
     private const val KEY_NAME = "display_name"
+    private const val KEY_EMAIL = "user_email"
     private const val KEY_TOKEN = "bearer_token"
     private const val KEY_BIO = "biometric_enabled"
     private const val KEY_HIGHLIGHTS = "highlights_json"
     private const val KEY_OFFLINE_STT = "offline_stt_beta"
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    @Volatile private var loaded = false
+    private var likedCache: MutableSet<String> = mutableSetOf()
+    private var bookmarkedCache: MutableSet<String> = mutableSetOf()
+    private var phoneCache: String = ""
+    private var nameCache: String = ""
+    private var emailCache: String = ""
+    private var tokenCache: String = ""
+    private var bioCache: Boolean = false
+    private var offlineSttCache: Boolean = false
+    private var highlightsCache: MutableList<HighlightItem> = mutableListOf()
 
-    fun isLiked(ctx: Context, key: String): Boolean =
-        prefs(ctx).getStringSet(KEY_LIKED, emptySet())?.contains(key) == true
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    @Synchronized
+    private fun ensureLoaded(ctx: Context) {
+        if (loaded) return
+        val p = prefs(ctx)
+        likedCache = (p.getStringSet(KEY_LIKED, emptySet()) ?: emptySet()).toMutableSet()
+        bookmarkedCache = (p.getStringSet(KEY_BOOKMARKED, emptySet()) ?: emptySet()).toMutableSet()
+        phoneCache = p.getString(KEY_PHONE, "") ?: ""
+        nameCache = p.getString(KEY_NAME, "") ?: ""
+        emailCache = p.getString(KEY_EMAIL, "") ?: ""
+        tokenCache = p.getString(KEY_TOKEN, "") ?: ""
+        bioCache = p.getBoolean(KEY_BIO, false)
+        offlineSttCache = p.getBoolean(KEY_OFFLINE_STT, false)
+        val raw = p.getString(KEY_HIGHLIGHTS, "[]") ?: "[]"
+        val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
+        val parsed = mutableListOf<HighlightItem>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            parsed.add(
+                HighlightItem(
+                    id = o.optString("id"),
+                    articleId = o.optString("article_id"),
+                    text = o.optString("text"),
+                    colorKey = o.optString("color", "yellow")
+                )
+            )
+        }
+        highlightsCache = parsed
+        loaded = true
+    }
+
+    fun isLiked(ctx: Context, key: String): Boolean {
+        ensureLoaded(ctx)
+        return likedCache.contains(key)
+    }
 
     fun toggleLike(ctx: Context, key: String): Boolean {
-        val set = (prefs(ctx).getStringSet(KEY_LIKED, emptySet()) ?: emptySet()).toMutableSet()
-        val nowLiked = if (set.contains(key)) { set.remove(key); false } else { set.add(key); true }
-        prefs(ctx).edit().putStringSet(KEY_LIKED, set).apply()
+        ensureLoaded(ctx)
+        val nowLiked = if (likedCache.contains(key)) { likedCache.remove(key); false } else { likedCache.add(key); true }
+        prefs(ctx).edit().putStringSet(KEY_LIKED, HashSet(likedCache)).apply()
         return nowLiked
     }
 
-    fun isBookmarked(ctx: Context, key: String): Boolean =
-        prefs(ctx).getStringSet(KEY_BOOKMARKED, emptySet())?.contains(key) == true
+    fun isBookmarked(ctx: Context, key: String): Boolean {
+        ensureLoaded(ctx)
+        return bookmarkedCache.contains(key)
+    }
 
     fun toggleBookmark(ctx: Context, key: String): Boolean {
-        val set = (prefs(ctx).getStringSet(KEY_BOOKMARKED, emptySet()) ?: emptySet()).toMutableSet()
-        val nowSaved = if (set.contains(key)) { set.remove(key); false } else { set.add(key); true }
-        prefs(ctx).edit().putStringSet(KEY_BOOKMARKED, set).apply()
+        ensureLoaded(ctx)
+        val nowSaved = if (bookmarkedCache.contains(key)) { bookmarkedCache.remove(key); false } else { bookmarkedCache.add(key); true }
+        prefs(ctx).edit().putStringSet(KEY_BOOKMARKED, HashSet(bookmarkedCache)).apply()
         return nowSaved
     }
 
-    fun getPhone(ctx: Context): String = prefs(ctx).getString(KEY_PHONE, "") ?: ""
+    fun getPhone(ctx: Context): String { ensureLoaded(ctx); return phoneCache }
     fun setPhone(ctx: Context, phone: String) {
-        prefs(ctx).edit().putString(KEY_PHONE, phone.trim()).apply()
+        ensureLoaded(ctx)
+        phoneCache = phone.trim()
+        prefs(ctx).edit().putString(KEY_PHONE, phoneCache).apply()
     }
 
-    fun getDisplayName(ctx: Context): String = prefs(ctx).getString(KEY_NAME, "") ?: ""
+    fun getDisplayName(ctx: Context): String { ensureLoaded(ctx); return nameCache }
     fun setDisplayName(ctx: Context, name: String) {
-        prefs(ctx).edit().putString(KEY_NAME, name.trim()).apply()
+        ensureLoaded(ctx)
+        nameCache = name.trim()
+        prefs(ctx).edit().putString(KEY_NAME, nameCache).apply()
     }
 
-    fun getToken(ctx: Context): String = prefs(ctx).getString(KEY_TOKEN, "") ?: ""
+    fun getEmail(ctx: Context): String { ensureLoaded(ctx); return emailCache }
+    fun setEmail(ctx: Context, email: String) {
+        ensureLoaded(ctx)
+        emailCache = email.trim()
+        prefs(ctx).edit().putString(KEY_EMAIL, emailCache).apply()
+    }
+
+    fun getToken(ctx: Context): String { ensureLoaded(ctx); return tokenCache }
     fun setToken(ctx: Context, token: String) {
-        prefs(ctx).edit().putString(KEY_TOKEN, token.trim()).apply()
+        ensureLoaded(ctx)
+        tokenCache = token.trim()
+        prefs(ctx).edit().putString(KEY_TOKEN, tokenCache).apply()
     }
 
-    fun isBiometricEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_BIO, false)
+    fun signOut(ctx: Context) {
+        ensureLoaded(ctx)
+        tokenCache = ""
+        nameCache = ""
+        emailCache = ""
+        prefs(ctx).edit()
+            .remove(KEY_TOKEN)
+            .remove(KEY_NAME)
+            .remove(KEY_EMAIL)
+            .apply()
+    }
+
+    fun isBiometricEnabled(ctx: Context): Boolean { ensureLoaded(ctx); return bioCache }
     fun setBiometricEnabled(ctx: Context, enabled: Boolean) {
+        ensureLoaded(ctx)
+        bioCache = enabled
         prefs(ctx).edit().putBoolean(KEY_BIO, enabled).apply()
     }
 
-    fun isOfflineSpeechBeta(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_OFFLINE_STT, false)
+    fun isOfflineSpeechBeta(ctx: Context): Boolean { ensureLoaded(ctx); return offlineSttCache }
     fun setOfflineSpeechBeta(ctx: Context, enabled: Boolean) {
+        ensureLoaded(ctx)
+        offlineSttCache = enabled
         prefs(ctx).edit().putBoolean(KEY_OFFLINE_STT, enabled).apply()
     }
 
     fun getHighlights(ctx: Context, articleId: String): List<HighlightItem> {
-        val raw = prefs(ctx).getString(KEY_HIGHLIGHTS, "[]") ?: "[]"
-        val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
-        val out = mutableListOf<HighlightItem>()
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            if (o.optString("article_id") == articleId) {
-                out.add(
-                    HighlightItem(
-                        id = o.optString("id"),
-                        articleId = o.optString("article_id"),
-                        text = o.optString("text"),
-                        colorKey = o.optString("color", "yellow")
-                    )
-                )
-            }
-        }
-        return out
+        ensureLoaded(ctx)
+        return highlightsCache.filter { it.articleId == articleId }
     }
 
     fun addHighlight(ctx: Context, articleId: String, text: String, colorKey: String) {
+        ensureLoaded(ctx)
         val clean = text.trim()
         if (clean.isEmpty()) return
-        val raw = prefs(ctx).getString(KEY_HIGHLIGHTS, "[]") ?: "[]"
-        val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
-        val next = JSONArray()
-        next.put(
-            JSONObject().apply {
-                put("id", "${System.currentTimeMillis()}")
-                put("article_id", articleId)
-                put("text", clean)
-                put("color", colorKey)
-            }
+        val item = HighlightItem(
+            id = "${System.currentTimeMillis()}",
+            articleId = articleId,
+            text = clean,
+            colorKey = colorKey
         )
-        for (i in 0 until arr.length()) {
-            next.put(arr.getJSONObject(i))
-        }
-        prefs(ctx).edit().putString(KEY_HIGHLIGHTS, next.toString()).apply()
+        highlightsCache.add(0, item)
+        persistHighlights(ctx)
     }
 
     fun deleteHighlight(ctx: Context, id: String) {
-        val raw = prefs(ctx).getString(KEY_HIGHLIGHTS, "[]") ?: "[]"
-        val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
-        val next = JSONArray()
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            if (o.optString("id") != id) next.put(o)
+        ensureLoaded(ctx)
+        highlightsCache.removeAll { it.id == id }
+        persistHighlights(ctx)
+    }
+
+    private fun persistHighlights(ctx: Context) {
+        val arr = JSONArray()
+        for (h in highlightsCache) {
+            arr.put(
+                JSONObject().apply {
+                    put("id", h.id)
+                    put("article_id", h.articleId)
+                    put("text", h.text)
+                    put("color", h.colorKey)
+                }
+            )
         }
-        prefs(ctx).edit().putString(KEY_HIGHLIGHTS, next.toString()).apply()
+        prefs(ctx).edit().putString(KEY_HIGHLIGHTS, arr.toString()).apply()
     }
 }

@@ -1,5 +1,8 @@
 package online.uzarticle.edu.data
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 data class ArticleItem(
     val id: String,
     val slug: String,
@@ -10,6 +13,7 @@ data class ArticleItem(
     val createdAt: String
 )
 
+@Immutable
 data class MediaItem(
     val id: String,
     val title: String,
@@ -21,6 +25,7 @@ data class MediaItem(
     val viewsCount: Int
 )
 
+@Immutable
 data class AppUpdateInfo(
     val latestCode: Int,
     val latestName: String,
@@ -28,6 +33,7 @@ data class AppUpdateInfo(
     val apkUrl: String
 )
 
+@Immutable
 data class AuthUser(
     val id: String,
     val name: String,
@@ -36,6 +42,7 @@ data class AuthUser(
     val role: String
 )
 
+@Immutable
 data class ChatRoom(
     val id: String,
     val title: String,
@@ -46,6 +53,7 @@ data class ChatRoom(
     val lastTime: String
 )
 
+@Immutable
 data class ChatMessage(
     val id: String,
     val room: String,

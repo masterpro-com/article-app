@@ -194,6 +194,69 @@ object ArticleApi {
         }
     }
 
+    fun loginWithEmail(
+        context: Context,
+        email: String,
+        password: String,
+        onSuccess: (AuthUser?) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val payload = JSONObject()
+            .put("email", email)
+            .put("password", password)
+        postJsonAuth(
+            context = context,
+            path = "/v1/auth/login",
+            payload = payload,
+            onResult = { json ->
+                val obj = runCatching { JSONObject(json) }.getOrNull()
+                val token = obj?.optString("token").orEmpty()
+                if (token.isBlank()) {
+                    onError("Server did not return a session token.")
+                    return@postJsonAuth
+                }
+                UserStore.setToken(context, token)
+                UserStore.setEmail(context, email)
+                val user = parseAuthUser(json)
+                if (user != null) UserStore.setDisplayName(context, user.name)
+                onSuccess(user)
+            },
+            onError = onError
+        )
+    }
+
+    fun registerWithEmail(
+        context: Context,
+        name: String,
+        email: String,
+        password: String,
+        onSuccess: (AuthUser?) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val payload = JSONObject()
+            .put("display_name", name)
+            .put("email", email)
+            .put("password", password)
+        postJsonAuth(
+            context = context,
+            path = "/v1/auth/register",
+            payload = payload,
+            onResult = { json ->
+                val obj = runCatching { JSONObject(json) }.getOrNull()
+                val token = obj?.optString("token").orEmpty()
+                if (token.isBlank()) {
+                    onError("Server did not return a session token.")
+                    return@postJsonAuth
+                }
+                UserStore.setToken(context, token)
+                UserStore.setDisplayName(context, name)
+                UserStore.setEmail(context, email)
+                onSuccess(parseAuthUser(json))
+            },
+            onError = onError
+        )
+    }
+
     fun verifyToken(
         context: Context,
         onResult: (AuthUser) -> Unit,
