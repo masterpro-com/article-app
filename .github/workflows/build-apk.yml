@@ -28,7 +28,14 @@ jobs:
 
       - name: Print Debug SHA-1 & SHA-256 (for Google OAuth)
         run: |
-          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          echo "=== APK Certificate (keytool) ==="
+          keytool -printcert -jarfile "$APK" || true
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            echo "=== APK Certificate (apksigner) ==="
+            "$APKSIGNER" verify --print-certs "$APK" || true
+          fi
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk Article-Edu.apk
