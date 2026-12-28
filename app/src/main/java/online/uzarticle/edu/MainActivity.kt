@@ -450,8 +450,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenSaved = { showSaved = true },
                                     onOpenSpeaking = { showSpeaking = true },
                                     biometricAvailable = biometricAvailable,
-                                    onSignedOut = onSignedOut,
-                                    onOpenSaved = { showSaved = true }
+                                    onSignedOut = onSignedOut
                                 )
                             }
                     }

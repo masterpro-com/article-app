@@ -55,16 +55,16 @@ object GlobalAudioPlayer {
                 )
                 setDataSource(src)
                 setOnPreparedListener {
-                    isPreparing = false
-                    isPlaying = true
+                    this@GlobalAudioPlayer.isPreparing = false
+                    this@GlobalAudioPlayer.isPlaying = true
                     it.start()
                 }
                 setOnCompletionListener {
-                    isPlaying = false
+                    this@GlobalAudioPlayer.isPlaying = false
                 }
                 setOnErrorListener { _, _, _ ->
-                    isPreparing = false
-                    isPlaying = false
+                    this@GlobalAudioPlayer.isPreparing = false
+                    this@GlobalAudioPlayer.isPlaying = false
                     Toast.makeText(context, "Audio playback error", Toast.LENGTH_SHORT).show()
                     true
                 }
