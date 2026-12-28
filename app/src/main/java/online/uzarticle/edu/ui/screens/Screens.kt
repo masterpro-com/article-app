@@ -1088,6 +1088,16 @@ fun SettingsScreen(
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 SettingsGroupRow(
+                    icon = Icons.Rounded.Language,
+                    badgeColor = Color(0xFF0284C7),
+                    title = "Manage Account Online",
+                    subtitle = "myaccount.uzarticle.online · Delete & privacy",
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://myaccount.uzarticle.online/#token=" + Uri.encode(UserStore.getToken(context))))) }
+                    }
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
                     icon = Icons.Rounded.Lock,
                     badgeColor = Color(0xFF16A34A),
                     title = "Security & Devices",

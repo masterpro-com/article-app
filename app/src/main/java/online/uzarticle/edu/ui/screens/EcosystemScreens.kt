@@ -1,5 +1,9 @@
 package online.uzarticle.edu.ui.screens
 
+import java.io.File
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -111,6 +115,24 @@ fun EditProfileScreen(
     var username by remember { mutableStateOf(UserStore.getUsername(context)) }
     var bio by remember { mutableStateOf(UserStore.getBio(context)) }
     var avatarUrl by remember { mutableStateOf(UserStore.getAvatarUrl(context)) }
+    val galleryPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val dest = File(context.filesDir, "profile_avatar.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                val localUri = dest.toURI().toString()
+                avatarUrl = localUri
+                UserStore.setAvatarUrl(context, localUri)
+                Toast.makeText(context, "Photo selected from gallery", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "Could not load photo", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     var targetBand by remember { mutableStateOf(UserStore.getTargetBand(context)) }
     var premiumTheme by remember { mutableStateOf(UserStore.getPremiumTheme(context)) }
     var customStatus by remember { mutableStateOf(UserStore.getCustomStatus(context)) }
@@ -194,7 +216,15 @@ fun EditProfileScreen(
                         OutlinedTextField(value = username, onValueChange = { username = it.replace(" ", "").removePrefix("@") }, label = { Text("Username") }, prefix = { Text("@") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = bio, onValueChange = { bio = it }, label = { Text("Bio") }, maxLines = 3, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = customStatus, onValueChange = { customStatus = it.take(32) }, label = { Text("Status Badge (e.g. Developer)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = avatarUrl, onValueChange = { avatarUrl = it }, label = { Text("Avatar Image URL (R2 / HTTPS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            onClick = { galleryPicker.launch("image/*") }
+                        ) {
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Choose Photo from Gallery", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }

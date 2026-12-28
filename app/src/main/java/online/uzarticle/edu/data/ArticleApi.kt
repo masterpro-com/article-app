@@ -1,5 +1,7 @@
 package online.uzarticle.edu.data
 
+import android.os.Build
+
 import android.content.Context
 import android.net.TrafficStats
 import android.os.Handler
@@ -204,6 +206,8 @@ object ArticleApi {
         val payload = JSONObject()
             .put("email", email.trim().lowercase(Locale.US))
             .put("password", password)
+            .put("device_name", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+            .put("os_version", "Android ${Build.VERSION.RELEASE}")
         postJsonAuth(
             context = context,
             path = "/v1/auth/login",
@@ -250,6 +254,8 @@ object ArticleApi {
             .put("username", username.trim().lowercase(Locale.US).removePrefix("@"))
             .put("email", email.trim().lowercase(Locale.US))
             .put("password", password)
+            .put("device_name", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+            .put("os_version", "Android ${Build.VERSION.RELEASE}")
         postJsonAuth(
             context = context,
             path = "/v1/auth/register",
