@@ -332,13 +332,27 @@ fun EditProfileScreen(
     }
 }
 
-// ── 2. Wallet & Premium Screen ──────────────────────────────────────────────
+// ── 2. Wallet & Premium Screen (Live D1) ────────────────────────────────────
 @Composable
 fun WalletScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val isPrem = UserStore.getPremiumTheme(context) != "default"
+    val isPrem = UserStore.isPremium(context)
+    var coins by remember { mutableStateOf(0) }
+    var xp by remember { mutableStateOf(0) }
+    var streak by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var checkinMsg by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        ArticleApi.fetchWallet(
+            context = context,
+            onResult = { c, x, s, _ -> coins = c; xp = x; streak = s; loading = false },
+            onError = { loading = false }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        EcoTopBar(title = "Wallet & Premium", onBack = onBack)
+        EcoTopBar(title = "Wallet & Streak", onBack = onBack)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -347,40 +361,47 @@ fun WalletScreen(onBack: () -> Unit) {
                             Icon(Icons.Rounded.MonetizationOn, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
                             Spacer(Modifier.height(8.dp))
                             Text("Coins", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
-                            Text("Syncing", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(if (loading) "..." else "$coins", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                     Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0284C7))) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Icon(Icons.Rounded.Diamond, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
                             Spacer(Modifier.height(8.dp))
-                            Text("Gems", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
-                            Text("Syncing", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("XP · Streak", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                            Text(if (loading) "..." else "$xp · ${streak}d", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
             }
             item {
                 Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = Color(0xFFD97706))
                             Spacer(Modifier.width(8.dp))
-                            Text(if (isPrem) "Premium Design Active" else "Article Premium", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(if (isPrem) "Premium Active" else "Daily Streak Bonus", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
                         Text(
-                            "Coins, Gems, gifts, and subscription billing are managed securely on uzarticle.online/wallet.",
+                            checkinMsg ?: "Claim your daily study check-in to earn +10 Coins, +15 XP, and keep your streak alive.",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Button(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://uzarticle.online/wallet"))) } }
+                            onClick = {
+                                ArticleApi.dailyCheckin(
+                                    context = context,
+                                    onResult = { already, s, c, x ->
+                                        streak = s; coins = c; xp = x
+                                        checkinMsg = if (already) "Already checked in today! Current streak: ${s}d." else "Checked in! +10 Coins, +15 XP (${s}d streak)."
+                                    },
+                                    onError = { err -> checkinMsg = err }
+                                )
+                            }
                         ) {
-                            Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Open Web Wallet")
+                            Text("Claim Daily Check-in")
                         }
                     }
                 }
@@ -389,39 +410,64 @@ fun WalletScreen(onBack: () -> Unit) {
     }
 }
 
-// ── 3. Leaderboard Screen ───────────────────────────────────────────────────
+// ── 3. Leaderboard Screen (Live D1) ─────────────────────────────────────────
 @Composable
 fun LeaderboardScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val myName = UserStore.getDisplayName(context).ifBlank { "You" }
-    val rows = listOf(
-        Triple(myName, "Level 3 · 416 XP", "3d Streak"),
-        Triple("Article Community", "Level 2 · 280 XP", "2d Streak"),
-        Triple("IELTS Learner", "Level 1 · 120 XP", "1d Streak")
-    )
+    var rows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        ArticleApi.fetchLeaderboard(
+            context = context,
+            onResult = { rows = it; loading = false },
+            onError = { loading = false }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         EcoTopBar(title = "Leaderboard", onBack = onBack)
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            itemsIndexed(rows) { idx, (n, xp, streak) ->
-                val medalColor = when (idx) {
-                    0 -> Color(0xFFEAB308)
-                    1 -> Color(0xFF94A3B8)
-                    else -> Color(0xFFB45309)
-                }
-                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(36.dp).clip(CircleShape).background(medalColor.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("#${idx + 1}", color = medalColor, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+        if (loading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else if (rows.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text("No learners ranked yet. Claim a daily check-in or spin the wheel to appear #1!", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(rows) { idx, obj ->
+                    val n = obj.optString("name", "Learner")
+                    val xpVal = obj.optInt("xp", 0)
+                    val streakVal = obj.optInt("streak", 0)
+                    val ver = obj.optInt("verified", 0) == 1
+                    val medalColor = when (idx) {
+                        0 -> Color(0xFFEAB308)
+                        1 -> Color(0xFF94A3B8)
+                        else -> Color(0xFFB45309)
+                    }
+                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(36.dp).clip(CircleShape).background(medalColor.copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("#${idx + 1}", color = medalColor, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(n, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    if (ver) {
+                                        Spacer(Modifier.width(5.dp))
+                                        Image(painter = painterResource(id = R.drawable.ic_telegram_verified), contentDescription = "Verified", modifier = Modifier.size(15.dp))
+                                    }
+                                }
+                                Text("$xpVal XP", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("${streakVal}d", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BrandEmerald)
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(n, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(xp, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(streak, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BrandEmerald)
                     }
                 }
             }
@@ -432,6 +478,7 @@ fun LeaderboardScreen(onBack: () -> Unit) {
 // ── 4. Smooth Animated Fortune Wheel Screen ─────────────────────────────────
 @Composable
 fun WheelScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val rotation = remember { Animatable(0f) }
     var spinning by remember { mutableStateOf(false) }
@@ -482,7 +529,15 @@ fun WheelScreen(onBack: () -> Unit) {
                     val target = rotation.value + 1440f + pick * (360f / prizes.size)
                     scope.launch {
                         rotation.animateTo(target, animationSpec = tween(durationMillis = 3200, easing = FastOutSlowInEasing))
-                        resultText = "You won: ${prizes[pick]}"
+                        ArticleApi.spinWheel(
+                            context = context,
+                            onResult = { rc, rx, nc, nx ->
+                                resultText = "Won +$rc Coins & +$rx XP! (Total: $nc Coins, $nx XP)"
+                            },
+                            onError = { err ->
+                                resultText = err
+                            }
+                        )
                         spinning = false
                     }
                 }

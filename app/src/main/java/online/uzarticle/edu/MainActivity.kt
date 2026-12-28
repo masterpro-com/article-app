@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import online.uzarticle.edu.data.AppUpdateInfo
+import online.uzarticle.edu.data.AppUpdater
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.GlobalAudioPlayer
@@ -544,18 +545,40 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
 
         val upd = updateDialog
         if (upd != null) {
+            var dlProgress by remember(upd.latestCode) { mutableStateOf<Int?>(null) }
+            var dlError by remember(upd.latestCode) { mutableStateOf<String?>(null) }
             AlertDialog(
-                onDismissRequest = { updateDialog = null },
+                onDismissRequest = { if (dlProgress == null) updateDialog = null },
                 title = { Text("Update available (v${upd.latestName})") },
-                text = { Text(upd.notes) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(upd.notes)
+                        if (dlProgress != null) {
+                            Text("Downloading update: ${dlProgress}%", fontWeight = FontWeight.SemiBold)
+                        }
+                        if (dlError != null) {
+                            Text(dlError ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
                 confirmButton = {
-                    TextButton(onClick = {
-                        updateDialog = null
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upd.apkUrl))) }
-                    }) { Text("Update") }
+                    TextButton(
+                        enabled = dlProgress == null,
+                        onClick = {
+                            dlError = null
+                            dlProgress = 0
+                            AppUpdater.downloadAndInstall(
+                                context = context,
+                                apkUrl = upd.apkUrl,
+                                onProgress = { pct -> dlProgress = pct },
+                                onError = { err -> dlProgress = null; dlError = err },
+                                onReady = { dlProgress = null; updateDialog = null }
+                            )
+                        }
+                    ) { Text(if (dlProgress != null) "${dlProgress}%" else "Update Now") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { updateDialog = null }) { Text("Later") }
+                    TextButton(enabled = dlProgress == null, onClick = { updateDialog = null }) { Text("Later") }
                 }
             )
         }
