@@ -134,6 +134,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import online.uzarticle.edu.BuildConfig
 import online.uzarticle.edu.R
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.VideoView
+import android.widget.MediaController
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.DownloadStore
@@ -606,6 +609,7 @@ fun MediaDetailScreen(
     val playing = isCurrentGlobal && GlobalAudioPlayer.isPlaying
     var localFile by remember(item.id) { mutableStateOf(DownloadStore.findLocalFile(context, item.id)) }
     var downloading by remember(item.id) { mutableStateOf(false) }
+    var playInlineVideo by remember(item.id) { mutableStateOf(false) }
 
     val lowerUrl = item.mediaUrl.lowercase()
     val isYt = lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be")
@@ -637,37 +641,68 @@ fun MediaDetailScreen(
                     )
                 )
         ) {
+            if (playInlineVideo && !isAudio && !isYt) {
+                val playUri = remember(localFile, item.mediaUrl) {
+                    if (localFile != null) Uri.fromFile(localFile) else Uri.parse(item.mediaUrl)
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        VideoView(ctx).apply {
+                            val mc = MediaController(ctx)
+                            mc.setAnchorView(this)
+                            setMediaController(mc)
+                            setVideoURI(playUri)
+                            setOnPreparedListener { mp ->
+                                mp.isLooping = false
+                                start()
+                            }
+                        }
+                    }
+                )
+            } else {
+                if (item.thumbnailUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = item.thumbnailUrl,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .align(Alignment.Center)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.52f))
+                        .clickable {
+                            if (isAudio) {
+                                GlobalAudioPlayer.toggleOrPlay(context, item)
+                            } else if (!isYt && (localFile != null || item.mediaUrl.isNotBlank())) {
+                                playInlineVideo = true
+                            } else if (item.mediaUrl.isNotBlank()) {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.mediaUrl))) }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = "Play",
+                        tint = Color.White,
+                        modifier = Modifier.size(36.dp).scale(playBtnScale)
+                    )
+                }
+            }
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(8.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.4f))
+                    .background(Color.Black.copy(alpha = 0.45f))
             ) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
-            }
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .align(Alignment.Center)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.48f))
-                    .clickable {
-                        if (isAudio || localFile != null) {
-                            GlobalAudioPlayer.toggleOrPlay(context, item)
-                        } else if (item.mediaUrl.isNotBlank()) {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.mediaUrl))) }
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = "Play",
-                    tint = Color.White,
-                    modifier = Modifier.size(36.dp).scale(playBtnScale)
-                )
             }
             if (localFile != null) {
                 Box(
@@ -719,12 +754,11 @@ fun MediaDetailScreen(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
                     ) {
-                        ActionAnimIcon(
-                            name = "like",
-                            settled = liked,
-                            playTrigger = if (liked) playLikeTrigger else 0,
-                            fallbackIcon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            modifier = Modifier.size(20.dp)
+                        Icon(
+                            imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = "Like",
+                            tint = if (liked) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text("Like", fontSize = 12.sp)
@@ -799,7 +833,7 @@ fun MediaDetailScreen(
                 }
             }
 
-            if (item.mediaUrl.isNotBlank()) {
+            if (isYt && item.mediaUrl.isNotBlank()) {
                 item {
                     OutlinedButton(
                         modifier = Modifier.fillMaxWidth(),
@@ -809,7 +843,7 @@ fun MediaDetailScreen(
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (isYt) "Watch on YouTube" else "Open Source Link")
+                        Text("Watch on YouTube")
                     }
                 }
             }
