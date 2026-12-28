@@ -758,4 +758,79 @@ object ArticleApi {
             }
         )
     }
+
+    fun fetchWallet(
+        context: Context,
+        onResult: (coins: Int, xp: Int, streak: Int, lastSpinDate: String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        fetchJson(
+            context = context,
+            path = "/v1/wallet",
+            useCache = false,
+            onResult = { body, _ ->
+                val w = runCatching { JSONObject(body).optJSONObject("wallet") }.getOrNull()
+                if (w == null) onError("Invalid wallet response")
+                else onResult(w.optInt("coins", 0), w.optInt("xp", 0), w.optInt("streak", 0), w.optString("last_spin_date", ""))
+            },
+            onError = onError
+        )
+    }
+
+    fun spinWheel(
+        context: Context,
+        onResult: (rewardCoins: Int, rewardXp: Int, newCoins: Int, newXp: Int) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        postJsonAuth(
+            context = context,
+            path = "/v1/wallet/spin",
+            payload = JSONObject(),
+            onResult = { body ->
+                val o = runCatching { JSONObject(body) }.getOrNull()
+                val w = o?.optJSONObject("wallet")
+                if (o == null || w == null) onError("Invalid spin response")
+                else onResult(o.optInt("reward_coins", 0), o.optInt("reward_xp", 0), w.optInt("coins", 0), w.optInt("xp", 0))
+            },
+            onError = onError
+        )
+    }
+
+    fun dailyCheckin(
+        context: Context,
+        onResult: (alreadyDone: Boolean, streak: Int, coins: Int, xp: Int) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        postJsonAuth(
+            context = context,
+            path = "/v1/wallet/checkin",
+            payload = JSONObject(),
+            onResult = { body ->
+                val o = runCatching { JSONObject(body) }.getOrNull()
+                val w = o?.optJSONObject("wallet")
+                if (o == null || w == null) onError("Invalid checkin response")
+                else onResult(o.optBoolean("already_checked_in", false), w.optInt("streak", 0), w.optInt("coins", 0), w.optInt("xp", 0))
+            },
+            onError = onError
+        )
+    }
+
+    fun fetchLeaderboard(
+        context: Context,
+        onResult: (List<JSONObject>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        fetchJson(
+            context = context,
+            path = "/v1/leaderboard",
+            useCache = true,
+            onResult = { body, _ ->
+                val arr = extractArray(body, "items")
+                val out = mutableListOf<JSONObject>()
+                for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { out.add(it) }
+                onResult(out)
+            },
+            onError = onError
+        )
+    }
 }

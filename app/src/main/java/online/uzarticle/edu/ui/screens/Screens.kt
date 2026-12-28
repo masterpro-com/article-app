@@ -616,6 +616,11 @@ fun MediaDetailScreen(
 
     val lowerUrl = item.mediaUrl.lowercase()
     val isYt = lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be")
+    val isPdf = item.mediaType.lowercase() == "pdf" || Regex(".*\\.pdf(\\?.*)?$").matches(lowerUrl)
+    if (isPdf && (localFile != null || item.mediaUrl.isNotBlank())) {
+        PdfViewerScreen(title = item.title, pdfUrl = item.mediaUrl, localFile = localFile, onBack = onBack)
+        return
+    }
     val isAudio = !isYt && (
         item.mediaType.lowercase().contains("audio") ||
             Regex(".*\\.(mp3|wav|ogg|m4a)(\\?.*)?$").matches(lowerUrl)
