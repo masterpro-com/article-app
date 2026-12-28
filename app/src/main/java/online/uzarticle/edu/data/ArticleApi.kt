@@ -320,7 +320,8 @@ object ArticleApi {
         roomId: String,
         text: String,
         onResult: (ChatMessage?) -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        onReply: (ChatMessage) -> Unit = {}
     ) {
         val payload = JSONObject().put("text", text)
         postJsonAuth(
@@ -328,8 +329,13 @@ object ArticleApi {
             path = "/v1/chats/$roomId/messages",
             payload = payload,
             onResult = { json ->
-                val msgObj = runCatching { JSONObject(json).optJSONObject("message") }.getOrNull()
+                val rootObj = runCatching { JSONObject(json) }.getOrNull()
+                val msgObj = rootObj?.optJSONObject("message")
                 onResult(msgObj?.let { parseSingleMessage(it) })
+                val replyObj = rootObj?.optJSONObject("reply")
+                if (replyObj != null) {
+                    onReply(parseSingleMessage(replyObj))
+                }
             },
             onError = onError
         )

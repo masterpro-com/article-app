@@ -457,13 +457,16 @@ private fun ChatRoomConversationScreen(
             roomId = room.id,
             text = clean,
             onResult = { msg ->
-                messages = messages + msg
+                if (msg != null) messages = messages + msg
                 sending = false
             },
             onError = { err ->
                 sending = false
                 draft = clean
                 Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+            },
+            onReply = { reply ->
+                messages = messages + reply
             }
         )
     }

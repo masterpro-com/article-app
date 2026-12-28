@@ -22,7 +22,8 @@ data class MediaItem(
     val mediaType: String,
     val level: String,
     val authorName: String,
-    val viewsCount: Int
+    val viewsCount: Int,
+    val thumbnailUrl: String = ""
 )
 
 @Immutable

@@ -1,5 +1,7 @@
 package online.uzarticle.edu.ui.screens
 
+import coil.compose.AsyncImage
+
 import androidx.compose.material.icons.rounded.WorkspacePremium
 
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -923,12 +925,21 @@ fun SettingsScreen(
                                     .border(3.dp, Color.White, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = initialChar,
-                                    color = Color.White,
-                                    fontSize = 32.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                if (avatarUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = avatarUrl,
+                                        contentDescription = displayName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                    )
+                                } else {
+                                    Text(
+                                        text = initialChar,
+                                        color = Color.White,
+                                        fontSize = 32.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                             Box(
                                 modifier = Modifier
