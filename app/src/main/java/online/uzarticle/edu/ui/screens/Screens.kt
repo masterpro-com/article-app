@@ -134,6 +134,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import online.uzarticle.edu.BuildConfig
 import online.uzarticle.edu.R
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material3.Slider
 import androidx.compose.ui.viewinterop.AndroidView
 import android.widget.VideoView
 import android.widget.MediaController
@@ -737,6 +740,62 @@ fun MediaDetailScreen(
                             Icon(Icons.Rounded.Visibility, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("${item.viewsCount} views  •  ${item.level}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+
+            if (isAudio) {
+                item {
+                    val dur = if (isCurrentGlobal) GlobalAudioPlayer.durationMs else 0L
+                    val pos = if (isCurrentGlobal) GlobalAudioPlayer.positionMs else 0L
+                    val fmt = { ms: Long ->
+                        val s = (ms / 1000L).coerceAtLeast(0L)
+                        "%d:%02d".format(s / 60L, s % 60L)
+                    }
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            Slider(
+                                value = if (dur > 0L) (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f,
+                                onValueChange = { frac ->
+                                    if (isCurrentGlobal && dur > 0L) {
+                                        GlobalAudioPlayer.seekTo((frac * dur).toLong(), context)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(fmt(pos), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(fmt(dur), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = { if (isCurrentGlobal) GlobalAudioPlayer.seekBy(-10_000L, context) }) {
+                                    Icon(Icons.Rounded.Replay10, contentDescription = "Back 10s")
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                IconButton(
+                                    onClick = { GlobalAudioPlayer.toggleOrPlay(context, item) },
+                                    modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                                ) {
+                                    Icon(
+                                        imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = if (playing) "Pause" else "Play",
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                IconButton(onClick = { if (isCurrentGlobal) GlobalAudioPlayer.seekBy(10_000L, context) }) {
+                                    Icon(Icons.Rounded.Forward10, contentDescription = "Forward 10s")
+                                }
+                            }
                         }
                     }
                 }
