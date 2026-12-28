@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -100,7 +102,7 @@ private fun roomStyle(room: ChatRoom): RoomStyle {
             gradient = listOf(Color(0xFF7C3AED), Color(0xFFA78BFA)),
             accent = Color(0xFF7C3AED),
             verified = true,
-            statusText = "AI tutor · online"
+            statusText = "UzFPS AI · online"
         )
         else -> {
             if (room.id.contains("wallet")) {
@@ -264,7 +266,7 @@ fun ChatScreen(
         ) {
             listOf(
                 "all" to "All Chats",
-                "ai" to "AI Tutor",
+                "ai" to "UzFPS AI",
                 "bot" to "Bots",
                 "support" to "Support",
                 "channel" to "Channels"
@@ -489,6 +491,7 @@ private fun ChatRoomConversationScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .background(MaterialTheme.colorScheme.background)
     ) {
         // Telegram-style Top Conversation Header

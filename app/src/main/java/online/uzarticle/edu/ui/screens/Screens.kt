@@ -1,5 +1,15 @@
 package online.uzarticle.edu.ui.screens
 
+import androidx.compose.material.icons.rounded.PictureAsPdf
+
+import androidx.compose.material.icons.rounded.Edit
+
+import androidx.compose.material.icons.rounded.Casino
+
+import androidx.compose.material.icons.rounded.EmojiEvents
+
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+
 import coil.compose.AsyncImage
 
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -156,7 +166,14 @@ fun HomeScreen(
     onOpenGrammar: () -> Unit = {},
     onOpenListening: () -> Unit = {},
     onOpenCards: () -> Unit = {},
-    onOpenProfile: (String) -> Unit = {}
+    onOpenProfile: (String) -> Unit = {},
+    onOpenEditProfile: () -> Unit = {},
+    onOpenWallet: () -> Unit = {},
+    onOpenLeaderboard: () -> Unit = {},
+    onOpenWheel: () -> Unit = {},
+    onOpenWriting: () -> Unit = {},
+    onOpenVocabulary: () -> Unit = {},
+    onOpenPdfLibrary: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -948,7 +965,7 @@ fun SettingsScreen(
                                     .clip(CircleShape)
                                     .background(Color(0xFF0F172A))
                                     .border(2.dp, Color.White, CircleShape)
-                                    .clickable { showEditDialog = true },
+                                    .clickable { onOpenEditProfile() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -1035,7 +1052,7 @@ fun SettingsScreen(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(heroBtnBg)
                                 .border(1.dp, heroBtnBorder, RoundedCornerShape(12.dp))
-                                .clickable { showEditDialog = true }
+                                .clickable { onOpenEditProfile() }
                                 .padding(horizontal = 18.dp, vertical = 9.dp)
                         ) {
                             Text("Edit Profile", color = heroFg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -1067,7 +1084,7 @@ fun SettingsScreen(
                     badgeColor = Color(0xFF2563EB),
                     title = "Edit Profile",
                     subtitle = "Name, @username, bio, target IELTS band",
-                    onClick = { showEditDialog = true }
+                    onClick = onOpenEditProfile
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 SettingsGroupRow(
@@ -1157,6 +1174,46 @@ fun SettingsScreen(
         item(key = "sec_learning") {
             SettingsGroup(label = "WALLET & LEARNING") {
                 SettingsGroupRow(
+                    icon = Icons.Rounded.AccountBalanceWallet,
+                    badgeColor = Color(0xFF16A34A),
+                    title = "Wallet & Premium",
+                    subtitle = "Coins, Gems, gifts & subscription",
+                    onClick = onOpenWallet
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.EmojiEvents,
+                    badgeColor = Color(0xFFEAB308),
+                    title = "Leaderboard",
+                    subtitle = "Top learners, XP & daily streaks",
+                    onClick = onOpenLeaderboard
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Casino,
+                    badgeColor = Color(0xFF7C3AED),
+                    title = "Lucky Wheel",
+                    subtitle = "Daily spin for XP & rewards",
+                    onClick = onOpenWheel
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Edit,
+                    badgeColor = Color(0xFF0284C7),
+                    title = "Writing Practice",
+                    subtitle = "IELTS Task 1 & Task 2 with word counter",
+                    onClick = onOpenWriting
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.PictureAsPdf,
+                    badgeColor = Color(0xFFDC2626),
+                    title = "PDF Library",
+                    subtitle = "Guides, grammar & speaking cue cards",
+                    onClick = onOpenPdfLibrary
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                SettingsGroupRow(
                     icon = Icons.Rounded.Bookmark,
                     badgeColor = Color(0xFFEC4899),
                     title = "Saved Articles",
@@ -1175,9 +1232,9 @@ fun SettingsScreen(
                 SettingsGroupRow(
                     icon = Icons.Rounded.Style,
                     badgeColor = Color(0xFFEAB308),
-                    title = "Flashcards",
-                    subtitle = "Review saved vocabulary cards",
-                    onClick = onOpenCards
+                    title = "Vocabulary & Flashcards",
+                    subtitle = "Word bank, definitions & flip cards",
+                    onClick = onOpenVocabulary
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 SettingsGroupRow(

@@ -214,6 +214,13 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var showListening by remember { mutableStateOf(false) }
     var showCards by remember { mutableStateOf(false) }
     var openedProfileAuthor by remember { mutableStateOf<String?>(null) }
+    var showEditProfile by remember { mutableStateOf(false) }
+    var showWallet by remember { mutableStateOf(false) }
+    var showLeaderboard by remember { mutableStateOf(false) }
+    var showWheel by remember { mutableStateOf(false) }
+    var showWriting by remember { mutableStateOf(false) }
+    var showVocabulary by remember { mutableStateOf(false) }
+    var showPdfLibrary by remember { mutableStateOf(false) }
     var updateDialog by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
     fun loadAll() {
@@ -255,7 +262,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showVocabulary || showPdfLibrary
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
@@ -267,6 +274,13 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         showListening = false
         showCards = false
         openedProfileAuthor = null
+        showEditProfile = false
+        showWallet = false
+        showLeaderboard = false
+        showWheel = false
+        showWriting = false
+        showVocabulary = false
+        showPdfLibrary = false
     }
 
     ArticleEduTheme(mode = themeMode) {
@@ -375,6 +389,13 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     showListening -> "listening"
                     showCards -> "cards"
                     openedProfileAuthor != null -> "profile:${openedProfileAuthor}"
+                    showEditProfile -> "edit_profile"
+                    showWallet -> "wallet"
+                    showLeaderboard -> "leaderboard"
+                    showWheel -> "wheel"
+                    showWriting -> "writing"
+                    showVocabulary -> "vocabulary"
+                    showPdfLibrary -> "pdf_library"
                     else -> "tabs"
                 }
                 AnimatedContent(
@@ -410,6 +431,13 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                         key == "grammar" -> GrammarScreen(onBack = { showGrammar = false })
                         key == "listening" -> ListeningScreen(onBack = { showListening = false })
                         key == "cards" -> FlashcardsScreen(onBack = { showCards = false })
+                        key == "edit_profile" -> EditProfileScreen(onBack = { showEditProfile = false }, onSaved = { showEditProfile = false })
+                        key == "wallet" -> WalletScreen(onBack = { showWallet = false })
+                        key == "leaderboard" -> LeaderboardScreen(onBack = { showLeaderboard = false })
+                        key == "wheel" -> WheelScreen(onBack = { showWheel = false })
+                        key == "writing" -> WritingScreen(onBack = { showWriting = false })
+                        key == "vocabulary" -> VocabularyScreen(onBack = { showVocabulary = false })
+                        key == "pdf_library" -> PdfLibraryScreen(onBack = { showPdfLibrary = false })
                         key.startsWith("profile:") && openedProfileAuthor != null ->
                             PublicProfileScreen(
                                 authorName = openedProfileAuthor!!,
@@ -467,6 +495,13 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenListening = { showListening = true },
                                     onOpenCards = { showCards = true },
                                     onOpenProfile = { openedProfileAuthor = it },
+                                    onOpenEditProfile = { showEditProfile = true },
+                                    onOpenWallet = { showWallet = true },
+                                    onOpenLeaderboard = { showLeaderboard = true },
+                                    onOpenWheel = { showWheel = true },
+                                    onOpenWriting = { showWriting = true },
+                                    onOpenVocabulary = { showVocabulary = true },
+                                    onOpenPdfLibrary = { showPdfLibrary = true },
                                     biometricAvailable = biometricAvailable,
                                     onSignedOut = onSignedOut
                                 )
