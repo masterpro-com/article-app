@@ -463,6 +463,10 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenDataStorage = { showDataStorage = true },
                                     onOpenSaved = { showSaved = true },
                                     onOpenSpeaking = { showSpeaking = true },
+                                    onOpenGrammar = { showGrammar = true },
+                                    onOpenListening = { showListening = true },
+                                    onOpenCards = { showCards = true },
+                                    onOpenProfile = { openedProfileAuthor = it },
                                     biometricAvailable = biometricAvailable,
                                     onSignedOut = onSignedOut
                                 )

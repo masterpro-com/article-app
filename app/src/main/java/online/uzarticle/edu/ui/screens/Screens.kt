@@ -1,5 +1,19 @@
 package online.uzarticle.edu.ui.screens
 
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Verified
+
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.border
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -845,176 +859,554 @@ fun SettingsScreen(
     onOpenProfile: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var phoneInput by remember { mutableStateOf(UserStore.getPhone(context)) }
-    var signedInName by remember { mutableStateOf(UserStore.getDisplayName(context)) }
-    var isSignedIn by remember { mutableStateOf(UserStore.getToken(context).isNotBlank()) }
-    var phoneSavedAnim by remember { mutableStateOf(false) }
-    var bioEnabled by remember { mutableStateOf(UserStore.isBiometricEnabled(context)) }
+    var displayName by remember { mutableStateOf(UserStore.getDisplayName(context).ifBlank { "Article Student" }) }
+    var username by remember { mutableStateOf(UserStore.getUsername(context)) }
+    val email = remember { UserStore.getEmail(context) }
+    var bio by remember { mutableStateOf(UserStore.getBio(context)) }
+    var avatarUrl by remember { mutableStateOf(UserStore.getAvatarUrl(context)) }
+    var targetBand by remember { mutableStateOf(UserStore.getTargetBand(context)) }
+    var biometricEnabled by remember { mutableStateOf(UserStore.isBiometricEnabled(context)) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showSecurityDialog by remember { mutableStateOf(false) }
+    var showSignOutConfirm by remember { mutableStateOf(false) }
+    var savingProfile by remember { mutableStateOf(false) }
+
+    val handleText = if (username.isNotBlank()) "@$username" else email.substringBefore("@").let { if (it.isNotBlank()) "@$it" else "@learner" }
+    val initialChar = displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "A"
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { SectionTitle("Account", Icons.Rounded.Person) }
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(48.dp).clip(CircleShape).background(BrandBlue.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = (signedInName.ifBlank { "A" }).take(1).uppercase(),
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(signedInName.ifBlank { "Article Student" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            val uname = UserStore.getUsername(context)
-                            Text(
-                                text = if (uname.isNotBlank()) "@$uname" else UserStore.getEmail(context),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    OutlinedTextField(
-                        value = phoneInput,
-                        onValueChange = { phoneInput = it; phoneSavedAnim = false },
-                        label = { Text("Phone number (+998...)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+        // ── Hero Gradient Profile Card ────────────────────────────────────
+        item(key = "hero_profile") {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B))
+                        )
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            UserStore.setPhone(context, phoneInput)
-                            phoneSavedAnim = true
-                            Toast.makeText(context, "Phone saved", Toast.LENGTH_SHORT).show()
-                        }) {
-                            Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Save Number")
-                        }
-                        if (phoneSavedAnim) {
-                            RawGifIcon(R.raw.anim_success, Icons.Rounded.CheckCircle, BrandEmerald, playTrigger = 1, modifier = Modifier.size(28.dp))
+                    .padding(horizontal = 18.dp, vertical = 22.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(86.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(86.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF1E293B))
+                                    .border(3.dp, Color.White, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = initialChar,
+                                    color = Color.White,
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .align(Alignment.BottomEnd)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF0F172A))
+                                    .border(2.dp, Color.White, CircleShape)
+                                    .clickable { showEditDialog = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.CameraAlt,
+                                    contentDescription = "Edit avatar",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                     }
-                    if (isSignedIn) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = if (signedInName.isNotBlank()) "Signed in as $signedInName" else "Signed in",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = BrandEmerald,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedButton(onClick = {
-                                UserStore.signOut(context)
-                                isSignedIn = false
-                                signedInName = ""
-                                Toast.makeText(context, "Signed out", Toast.LENGTH_SHORT).show()
-                                onSignedOut()
-                            }) { Text("Sign Out") }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = displayName,
+                            color = Color.White,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            Icons.Rounded.Verified,
+                            contentDescription = "Verified",
+                            tint = Color(0xFF3B82F6),
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.height(3.dp))
+
+                    Text(
+                        text = "$handleText · Band $targetBand",
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+
+                    if (bio.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = bio,
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 12.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Stat pills
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HeroStatPill("Level 1")
+                        Spacer(Modifier.width(8.dp))
+                        HeroStatPill("0 XP")
+                        Spacer(Modifier.width(8.dp))
+                        HeroStatPill("Target $targetBand")
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // Action pills: Edit Profile & View Profile (no Admin Panel in APK)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.22f))
+                                .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                .clickable { showEditDialog = true }
+                                .padding(horizontal = 18.dp, vertical = 9.dp)
+                        ) {
+                            Text("Edit Profile", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF0F172A))
+                                .clickable { onOpenProfile(displayName) }
+                                .padding(horizontal = 18.dp, vertical = 9.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("View Profile", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
                         }
                     }
                 }
             }
         }
 
-        item { SectionTitle("Tools & Security", Icons.Rounded.Storage) }
-        item {
-            SettingsItem(Icons.Rounded.Bookmark, BrandEmerald, "Saved & Offline", "Bookmarked articles and media", onOpenSaved)
+        // ── ACCOUNT ───────────────────────────────────────────────────────
+        item(key = "sec_account") {
+            SettingsGroup(label = "ACCOUNT") {
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Person,
+                    badgeColor = Color(0xFF2563EB),
+                    title = "Edit Profile",
+                    subtitle = "Name, @username, bio, target IELTS band",
+                    onClick = { showEditDialog = true }
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Lock,
+                    badgeColor = Color(0xFF16A34A),
+                    title = "Security & Devices",
+                    subtitle = if (biometricEnabled) "Email & password · App lock ON" else "Email & password · App lock OFF",
+                    onClick = { showSecurityDialog = true }
+                )
+            }
         }
-        item {
-            SettingsItem(Icons.Rounded.Storage, BrandBlue, "Data & Storage", "7-day chart, cache & offline downloads", onOpenDataStorage)
-        }
-        item {
-            SettingsItem(Icons.Rounded.Mic, BrandEmerald, "Speaking Practice (Beta)", "IELTS prompts + offline voice model", onOpenSpeaking)
-        }
-        if (biometricAvailable) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+
+        // ── PREFERENCES ───────────────────────────────────────────────────
+        item(key = "sec_prefs") {
+            SettingsGroup(label = "PREFERENCES") {
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Language,
+                    badgeColor = Color(0xFF0891B2),
+                    title = "Language & Timezone",
+                    subtitle = "English · Asia/Tashkent",
+                    onClick = { Toast.makeText(context, "English · Asia/Tashkent", Toast.LENGTH_SHORT).show() }
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Tune,
+                    badgeColor = Color(0xFF4F46E5),
+                    title = "Navigation Bar",
+                    subtitle = "4 / 4 items active",
+                    onClick = { Toast.makeText(context, "Home · Media · Chats · Settings", Toast.LENGTH_SHORT).show() }
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF7C3AED).copy(alpha = 0.15f)),
+                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFD97706)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Color(0xFF7C3AED), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Palette, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Biometric App Lock", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("Require fingerprint or PIN on open", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Appearance", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("Choose light, dark, or system theme", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark")
+                            .forEach { (mode, label) ->
+                                val selected = mode == themeMode
+                                val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                                val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(bg)
+                                        .clickable { onThemeChange(mode) }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                }
+                            }
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Code,
+                    badgeColor = Color(0xFF0F172A),
+                    title = "Custom Page (/userpage)",
+                    subtitle = "uzarticle.online/userpage/${handleText.removePrefix("@")}",
+                    onClick = { onOpenProfile(displayName) }
+                )
+            }
+        }
+
+        // ── WALLET & LEARNING ─────────────────────────────────────────────
+        item(key = "sec_learning") {
+            SettingsGroup(label = "WALLET & LEARNING") {
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Bookmark,
+                    badgeColor = Color(0xFFEC4899),
+                    title = "Saved Articles",
+                    subtitle = "Your bookmarked lessons & highlights",
+                    onClick = onOpenSaved
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.MenuBook,
+                    badgeColor = Color(0xFF059669),
+                    title = "Grammar & Listening",
+                    subtitle = "Quick jump to lessons",
+                    onClick = onOpenGrammar
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Style,
+                    badgeColor = Color(0xFFEAB308),
+                    title = "Flashcards",
+                    subtitle = "Review saved vocabulary cards",
+                    onClick = onOpenCards
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Storage,
+                    badgeColor = Color(0xFF6366F1),
+                    title = "Data & Storage",
+                    subtitle = "Cache, offline data & usage chart",
+                    onClick = onOpenDataStorage
+                )
+            }
+        }
+
+        // ── APP & COMMUNITY ───────────────────────────────────────────────
+        item(key = "sec_app") {
+            SettingsGroup(label = "APP & COMMUNITY") {
+                SettingsGroupRow(
+                    icon = Icons.Rounded.SystemUpdate,
+                    badgeColor = BrandEmerald,
+                    title = "Check for Updates",
+                    subtitle = "v${BuildConfig.VERSION_NAME} · eduapi.uzarticle.online",
+                    onClick = onCheckUpdates
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.AutoMirrored.Rounded.Send,
+                    badgeColor = BrandBlue,
+                    title = "Official Telegram",
+                    subtitle = "t.me/UzArticleOnline",
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/UzArticleOnline"))) }
+                    }
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Email,
+                    badgeColor = Color(0xFF8B5CF6),
+                    title = "Support Email",
+                    subtitle = "help@uzarticle.online",
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("mailto:help@uzarticle.online"))) }
+                    }
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.AutoMirrored.Rounded.Logout,
+                    badgeColor = Color(0xFFDC2626),
+                    title = "Sign Out",
+                    subtitle = email.ifBlank { "Sign out of this device" },
+                    onClick = { showSignOutConfirm = true }
+                )
+            }
+        }
+    }
+
+    if (showEditDialog) {
+        var nameField by remember { mutableStateOf(displayName) }
+        var userField by remember { mutableStateOf(username) }
+        var bioField by remember { mutableStateOf(bio) }
+        var avatarField by remember { mutableStateOf(avatarUrl) }
+        var bandField by remember { mutableStateOf(targetBand) }
+
+        AlertDialog(
+            onDismissRequest = { if (!savingProfile) showEditDialog = false },
+            title = { Text("Edit Profile", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = nameField,
+                        onValueChange = { nameField = it },
+                        label = { Text("Full Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = userField,
+                        onValueChange = { userField = it.replace(" ", "").removePrefix("@") },
+                        label = { Text("Username") },
+                        prefix = { Text("@") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = bioField,
+                        onValueChange = { bioField = it },
+                        label = { Text("Bio") },
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = bandField,
+                        onValueChange = { bandField = it.take(4) },
+                        label = { Text("Target IELTS Band") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = avatarField,
+                        onValueChange = { avatarField = it },
+                        label = { Text("Avatar Image URL (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !savingProfile && nameField.trim().isNotEmpty(),
+                    onClick = {
+                        savingProfile = true
+                        UserStore.setTargetBand(context, bandField)
+                        targetBand = bandField.trim().ifBlank { "7.5" }
+                        ArticleApi.updateProfile(
+                            context = context,
+                            name = nameField,
+                            username = userField,
+                            bio = bioField,
+                            avatarUrl = avatarField,
+                            onSuccess = { savedName ->
+                                savingProfile = false
+                                displayName = savedName
+                                username = UserStore.getUsername(context)
+                                bio = UserStore.getBio(context)
+                                avatarUrl = UserStore.getAvatarUrl(context)
+                                showEditDialog = false
+                                Toast.makeText(context, "Profile updated", Toast.LENGTH_SHORT).show()
+                            },
+                            onError = { err ->
+                                savingProfile = false
+                                Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    }
+                ) {
+                    Text(if (savingProfile) "Saving..." else "Save")
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !savingProfile, onClick = { showEditDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showSecurityDialog) {
+        AlertDialog(
+            onDismissRequest = { showSecurityDialog = false },
+            title = { Text("Security & Devices", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Sign-in method: Email & Password",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Biometric App Lock", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(
+                                if (biometricAvailable) "Require fingerprint or face unlock" else "Not available on this device",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         Switch(
-                            checked = bioEnabled,
+                            checked = biometricEnabled,
+                            enabled = biometricAvailable,
                             onCheckedChange = {
-                                bioEnabled = it
+                                biometricEnabled = it
                                 UserStore.setBiometricEnabled(context, it)
                             }
                         )
                     }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSecurityDialog = false }) { Text("Done") }
             }
-        }
+        )
+    }
 
-        item { SectionTitle("Appearance", Icons.Rounded.Palette) }
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(ThemeMode.SYSTEM to "System", ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light")
-                        .forEach { (mode, label) ->
-                            val selected = themeMode == mode
-                            val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, label = "themeBg")
-                            val fg by animateColorAsState(if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, label = "themeFg")
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(bg)
-                                    .clickable { onThemeChange(mode) }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            }
-                        }
-                }
+    if (showSignOutConfirm) {
+        AlertDialog(
+            onDismissRequest = { showSignOutConfirm = false },
+            title = { Text("Sign Out?", fontWeight = FontWeight.Bold) },
+            text = { Text("You will need your email and password to sign back in.") },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                    onClick = {
+                        showSignOutConfirm = false
+                        ArticleApi.logout(context) { onSignedOut() }
+                    }
+                ) { Text("Sign Out") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutConfirm = false }) { Text("Cancel") }
             }
-        }
+        )
+    }
+}
 
-        item { SectionTitle("App", Icons.Rounded.SystemUpdate) }
-        item {
-            SettingsItem(Icons.Rounded.SystemUpdate, BrandEmerald, "Check for Updates", "Current: v${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})", onCheckUpdates)
+@Composable
+private fun HeroStatPill(text: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color.White.copy(alpha = 0.24f))
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+    ) {
+        Text(text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SettingsGroup(label: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 6.dp, bottom = 6.dp)
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
-        item {
-            SettingsItem(Icons.AutoMirrored.Rounded.Send, BrandBlue, "Official Telegram", "t.me/UzArticleOnline") {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/UzArticleOnline"))) }
-            }
+    }
+}
+
+@Composable
+private fun SettingsGroupRow(
+    icon: ImageVector,
+    badgeColor: Color,
+    title: String,
+    subtitle: String,
+    trailingText: String? = null,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(badgeColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
         }
-        item {
-            SettingsItem(Icons.Rounded.Email, Color(0xFF8B5CF6), "Support Email", "help@uzarticle.online") {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("mailto:help@uzarticle.online"))) }
-            }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (!trailingText.isNullOrBlank()) {
+            Text(trailingText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 6.dp))
+        }
+        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
     }
 }
 

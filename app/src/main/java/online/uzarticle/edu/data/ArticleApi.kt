@@ -14,7 +14,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 object ArticleApi {
-    const val BASE_URL = "https://api.uzarticle.online"
+    const val BASE_URL = "https://eduapi.uzarticle.online"
     private const val PREFS = "article_edu_cache"
     private val exec = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
@@ -636,5 +636,98 @@ object ArticleApi {
             if (it.isDirectory) deleteChildren(it)
             it.delete()
         }
+    }
+
+    fun patchJsonAuth(
+        context: Context,
+        path: String,
+        payload: JSONObject,
+        onResult: (json: String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val appCtx = context.applicationContext
+        val token = UserStore.getToken(appCtx)
+        exec.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                val url = URL(BASE_URL + path)
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 12000
+                    requestMethod = "PUT"
+                    doOutput = true
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    if (token.isNotBlank()) {
+                        setRequestProperty("Authorization", "Bearer $token")
+                    }
+                }
+                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }?.trim() ?: ""
+                if (code !in 200..299) {
+                    val errText = runCatching { JSONObject(body).optString("error") }.getOrDefault("")
+                    throw RuntimeException(if (errText.isNotBlank()) errText else "HTTP $code")
+                }
+                main.post { onResult(body) }
+            } catch (e: Exception) {
+                main.post { onError(e.message ?: "Network error") }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    fun updateProfile(
+        context: Context,
+        name: String,
+        username: String,
+        bio: String,
+        avatarUrl: String,
+        onSuccess: (displayName: String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val payload = JSONObject().apply {
+            put("name", name.trim())
+            put("username", username.trim().lowercase().removePrefix("@"))
+            put("bio", bio.trim())
+            put("avatar_url", avatarUrl.trim())
+        }
+        patchJsonAuth(
+            context = context,
+            path = "/v1/me",
+            payload = payload,
+            onResult = { body ->
+                runCatching {
+                    val u = JSONObject(body).optJSONObject("user")
+                    val finalName = u?.optString("name")?.ifBlank { name.trim() } ?: name.trim()
+                    UserStore.setDisplayName(context, finalName)
+                    UserStore.setUsername(context, u?.optString("username") ?: username)
+                    UserStore.setBio(context, u?.optString("bio") ?: bio)
+                    UserStore.setAvatarUrl(context, u?.optString("avatar_url") ?: avatarUrl)
+                    onSuccess(finalName)
+                }.onFailure {
+                    onError(it.message ?: "Invalid profile response")
+                }
+            },
+            onError = onError
+        )
+    }
+
+    fun logout(context: Context, onDone: () -> Unit) {
+        postJsonAuth(
+            context = context,
+            path = "/v1/auth/logout",
+            payload = JSONObject(),
+            onResult = {
+                UserStore.signOut(context)
+                onDone()
+            },
+            onError = {
+                UserStore.signOut(context)
+                onDone()
+            }
+        )
     }
 }

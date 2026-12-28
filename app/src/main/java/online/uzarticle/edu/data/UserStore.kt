@@ -22,6 +22,9 @@ object UserStore {
     private const val KEY_NAME = "display_name"
     private const val KEY_EMAIL = "user_email"
     private const val KEY_USERNAME = "user_username"
+    private const val KEY_BIO_TEXT = "user_bio_text"
+    private const val KEY_AVATAR = "user_avatar_url"
+    private const val KEY_BAND = "user_target_band"
     private const val KEY_TOKEN = "bearer_token"
     private const val KEY_BIO = "biometric_enabled"
     private const val KEY_HIGHLIGHTS = "highlights_json"
@@ -34,6 +37,9 @@ object UserStore {
     private var nameCache: String = ""
     private var emailCache: String = ""
     private var usernameCache: String = ""
+    private var bioTextCache: String = ""
+    private var avatarCache: String = ""
+    private var bandCache: String = "7.5"
     private var tokenCache: String = ""
     private var bioCache: Boolean = false
     private var offlineSttCache: Boolean = false
@@ -51,6 +57,9 @@ object UserStore {
         nameCache = p.getString(KEY_NAME, "") ?: ""
         emailCache = p.getString(KEY_EMAIL, "") ?: ""
         usernameCache = p.getString(KEY_USERNAME, "") ?: ""
+        bioTextCache = p.getString(KEY_BIO_TEXT, "") ?: ""
+        avatarCache = p.getString(KEY_AVATAR, "") ?: ""
+        bandCache = p.getString(KEY_BAND, "7.5") ?: "7.5"
         tokenCache = p.getString(KEY_TOKEN, "") ?: ""
         bioCache = p.getBoolean(KEY_BIO, false)
         offlineSttCache = p.getBoolean(KEY_OFFLINE_STT, false)
@@ -124,6 +133,27 @@ object UserStore {
         prefs(ctx).edit().putString(KEY_USERNAME, usernameCache).apply()
     }
 
+    fun getBio(ctx: Context): String { ensureLoaded(ctx); return bioTextCache }
+    fun setBio(ctx: Context, bio: String) {
+        ensureLoaded(ctx)
+        bioTextCache = bio.trim()
+        prefs(ctx).edit().putString(KEY_BIO_TEXT, bioTextCache).apply()
+    }
+
+    fun getAvatarUrl(ctx: Context): String { ensureLoaded(ctx); return avatarCache }
+    fun setAvatarUrl(ctx: Context, url: String) {
+        ensureLoaded(ctx)
+        avatarCache = url.trim()
+        prefs(ctx).edit().putString(KEY_AVATAR, avatarCache).apply()
+    }
+
+    fun getTargetBand(ctx: Context): String { ensureLoaded(ctx); return bandCache }
+    fun setTargetBand(ctx: Context, band: String) {
+        ensureLoaded(ctx)
+        bandCache = band.trim().ifBlank { "7.5" }
+        prefs(ctx).edit().putString(KEY_BAND, bandCache).apply()
+    }
+
     fun getToken(ctx: Context): String { ensureLoaded(ctx); return tokenCache }
     fun setToken(ctx: Context, token: String) {
         ensureLoaded(ctx)
@@ -137,11 +167,17 @@ object UserStore {
         nameCache = ""
         emailCache = ""
         usernameCache = ""
+        bioTextCache = ""
+        avatarCache = ""
+        bandCache = "7.5"
         prefs(ctx).edit()
             .remove(KEY_TOKEN)
             .remove(KEY_NAME)
             .remove(KEY_EMAIL)
             .remove(KEY_USERNAME)
+            .remove(KEY_BIO_TEXT)
+            .remove(KEY_AVATAR)
+            .remove(KEY_BAND)
             .apply()
     }
 
