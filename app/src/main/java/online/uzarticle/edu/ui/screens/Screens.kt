@@ -166,14 +166,7 @@ fun HomeScreen(
     onOpenGrammar: () -> Unit = {},
     onOpenListening: () -> Unit = {},
     onOpenCards: () -> Unit = {},
-    onOpenProfile: (String) -> Unit = {},
-    onOpenEditProfile: () -> Unit = {},
-    onOpenWallet: () -> Unit = {},
-    onOpenLeaderboard: () -> Unit = {},
-    onOpenWheel: () -> Unit = {},
-    onOpenWriting: () -> Unit = {},
-    onOpenVocabulary: () -> Unit = {},
-    onOpenPdfLibrary: () -> Unit = {}
+    onOpenProfile: (String) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -877,7 +870,14 @@ fun SettingsScreen(
     onOpenGrammar: () -> Unit = {},
     onOpenListening: () -> Unit = {},
     onOpenCards: () -> Unit = {},
-    onOpenProfile: (String) -> Unit = {}
+    onOpenProfile: (String) -> Unit = {},
+    onOpenEditProfile: () -> Unit = {},
+    onOpenWallet: () -> Unit = {},
+    onOpenLeaderboard: () -> Unit = {},
+    onOpenWheel: () -> Unit = {},
+    onOpenWriting: () -> Unit = {},
+    onOpenVocabulary: () -> Unit = {},
+    onOpenPdfLibrary: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var displayName by remember { mutableStateOf(UserStore.getDisplayName(context).ifBlank { "Article Student" }) }
