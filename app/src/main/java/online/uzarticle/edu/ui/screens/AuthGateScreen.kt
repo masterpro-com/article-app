@@ -143,7 +143,7 @@ fun AuthGateScreen(
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' } },
-                        label = { Text("Username (without @)") },
+                        label = { Text("Username (optional)") },
                         leadingIcon = { Icon(Icons.Rounded.AlternateEmail, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -153,7 +153,7 @@ fun AuthGateScreen(
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it; errorMsg = null },
-                    label = { Text("Email") },
+                    label = { Text("Email or @username") },
                     leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,

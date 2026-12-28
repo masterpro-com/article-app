@@ -891,7 +891,9 @@ fun SettingsScreen(
     var showSecurityDialog by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showPremiumDialog by remember { mutableStateOf(false) }
-    var premiumTheme by remember { mutableStateOf(UserStore.getPremiumTheme(context)) }
+    val isVerified = remember { UserStore.isVerified(context) }
+    val isPremiumUser = remember { UserStore.isPremium(context) }
+    var premiumTheme by remember { mutableStateOf(if (UserStore.isPremium(context)) UserStore.getPremiumTheme(context) else "default") }
     var customStatus by remember { mutableStateOf(UserStore.getCustomStatus(context)) }
     var savingProfile by remember { mutableStateOf(false) }
 
@@ -993,13 +995,14 @@ fun SettingsScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Icon(
-                            Icons.Rounded.Verified,
-                            contentDescription = "Verified",
-                            tint = Color(0xFF3B82F6),
-                            modifier = Modifier.size(19.dp)
-                        )
+                        if (isVerified) {
+                            Spacer(Modifier.width(6.dp))
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_telegram_verified),
+                                contentDescription = "Verified",
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(3.dp))
@@ -1166,7 +1169,7 @@ fun SettingsScreen(
                     icon = Icons.Rounded.WorkspacePremium,
                     badgeColor = Color(0xFFD97706),
                     title = "Premium Profile & Design",
-                    subtitle = "$activeThemeName · Customize theme & status",
+                    subtitle = if (isPremiumUser) "$activeThemeName · Customize theme & status" else "Standard · Upgrade for themes",
                     onClick = { showPremiumDialog = true }
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))

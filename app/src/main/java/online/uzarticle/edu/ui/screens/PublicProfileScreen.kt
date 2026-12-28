@@ -1,5 +1,8 @@
 package online.uzarticle.edu.ui.screens
 
+import online.uzarticle.edu.R
+
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -105,7 +109,7 @@ fun PublicProfileScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(cleanName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.width(5.dp))
-                            Icon(Icons.Rounded.Verified, contentDescription = null, tint = BrandBlue, modifier = Modifier.size(18.dp))
+                            Image(painter = painterResource(id = R.drawable.ic_telegram_verified), contentDescription = "Verified", modifier = Modifier.size(18.dp))
                         }
                         Text(handle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(14.dp))

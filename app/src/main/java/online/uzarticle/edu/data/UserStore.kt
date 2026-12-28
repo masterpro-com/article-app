@@ -31,6 +31,9 @@ object UserStore {
     private const val KEY_BIO = "biometric_enabled"
     private const val KEY_HIGHLIGHTS = "highlights_json"
     private const val KEY_OFFLINE_STT = "offline_stt_beta"
+    private const val KEY_VERIFIED = "user_verified"
+    private const val KEY_IS_PREMIUM = "user_is_premium"
+    private const val KEY_ROLE = "user_role"
 
     @Volatile private var loaded = false
     private var likedCache: MutableSet<String> = mutableSetOf()
@@ -47,6 +50,9 @@ object UserStore {
     private var tokenCache: String = ""
     private var bioCache: Boolean = false
     private var offlineSttCache: Boolean = false
+    private var verifiedCache: Boolean = false
+    private var isPremiumCache: Boolean = false
+    private var roleCache: String = "user"
     private var highlightsCache: MutableList<HighlightItem> = mutableListOf()
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -69,6 +75,9 @@ object UserStore {
         tokenCache = p.getString(KEY_TOKEN, "") ?: ""
         bioCache = p.getBoolean(KEY_BIO, false)
         offlineSttCache = p.getBoolean(KEY_OFFLINE_STT, false)
+        verifiedCache = p.getBoolean(KEY_VERIFIED, false)
+        isPremiumCache = p.getBoolean(KEY_IS_PREMIUM, false)
+        roleCache = p.getString(KEY_ROLE, "user") ?: "user"
         val raw = p.getString(KEY_HIGHLIGHTS, "[]") ?: "[]"
         val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
         val parsed = mutableListOf<HighlightItem>()
@@ -174,6 +183,27 @@ object UserStore {
         prefs(ctx).edit().putString(KEY_STATUS, statusCache).apply()
     }
 
+    fun isVerified(ctx: Context): Boolean { ensureLoaded(ctx); return verifiedCache }
+    fun setVerified(ctx: Context, v: Boolean) {
+        ensureLoaded(ctx)
+        verifiedCache = v
+        prefs(ctx).edit().putBoolean(KEY_VERIFIED, v).apply()
+    }
+
+    fun isPremium(ctx: Context): Boolean { ensureLoaded(ctx); return isPremiumCache }
+    fun setPremium(ctx: Context, v: Boolean) {
+        ensureLoaded(ctx)
+        isPremiumCache = v
+        prefs(ctx).edit().putBoolean(KEY_IS_PREMIUM, v).apply()
+    }
+
+    fun getRole(ctx: Context): String { ensureLoaded(ctx); return roleCache }
+    fun setRole(ctx: Context, r: String) {
+        ensureLoaded(ctx)
+        roleCache = r.trim().ifBlank { "user" }
+        prefs(ctx).edit().putString(KEY_ROLE, roleCache).apply()
+    }
+
     fun getToken(ctx: Context): String { ensureLoaded(ctx); return tokenCache }
     fun setToken(ctx: Context, token: String) {
         ensureLoaded(ctx)
@@ -190,6 +220,10 @@ object UserStore {
         bioTextCache = ""
         avatarCache = ""
         bandCache = "7.5"
+        verifiedCache = false
+        isPremiumCache = false
+        roleCache = "user"
+        premThemeCache = "default"
         prefs(ctx).edit()
             .remove(KEY_TOKEN)
             .remove(KEY_NAME)
@@ -198,6 +232,10 @@ object UserStore {
             .remove(KEY_BIO_TEXT)
             .remove(KEY_AVATAR)
             .remove(KEY_BAND)
+            .remove(KEY_VERIFIED)
+            .remove(KEY_IS_PREMIUM)
+            .remove(KEY_ROLE)
+            .remove(KEY_PREM_THEME)
             .apply()
     }
 

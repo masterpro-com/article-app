@@ -11,6 +11,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,6 +70,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -83,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import online.uzarticle.edu.R
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.theme.BrandBlue
@@ -188,8 +191,14 @@ fun EditProfileScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(name.ifBlank { "Your Name" }, color = fg, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Spacer(Modifier.width(4.dp))
-                                Icon(Icons.Rounded.Verified, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(16.dp))
+                                if (UserStore.isVerified(context)) {
+                                    Spacer(Modifier.width(5.dp))
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_telegram_verified),
+                                        contentDescription = "Verified",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                             Text(
                                 text = listOfNotNull(

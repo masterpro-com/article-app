@@ -224,6 +224,9 @@ object ArticleApi {
                 val user = parseAuthUser(json)
                 if (user != null) {
                     UserStore.setDisplayName(context, user.name)
+                    UserStore.setVerified(context, user.verified)
+                    UserStore.setPremium(context, user.isPremium)
+                    UserStore.setRole(context, user.role)
                     if (user.username.isNotBlank()) UserStore.setUsername(context, user.username)
                     val uObj = obj?.optJSONObject("user")
                     if (uObj != null) {
@@ -363,7 +366,9 @@ object ArticleApi {
                 name = u.optString("name", "Student"),
                 username = u.optString("username", ""),
                 phone = u.optString("phone", ""),
-                role = u.optString("role", "user")
+                role = u.optString("role", "user"),
+                verified = u.optBoolean("verified", false),
+                isPremium = u.optBoolean("is_premium", false)
             )
         } catch (_: Exception) {
             null
@@ -723,6 +728,9 @@ object ArticleApi {
                     val u = JSONObject(body).optJSONObject("user")
                     val finalName = u?.optString("name")?.ifBlank { name.trim() } ?: name.trim()
                     UserStore.setDisplayName(context, finalName)
+                    UserStore.setVerified(context, u?.optBoolean("verified", UserStore.isVerified(context)) ?: UserStore.isVerified(context))
+                    UserStore.setPremium(context, u?.optBoolean("is_premium", UserStore.isPremium(context)) ?: UserStore.isPremium(context))
+                    UserStore.setRole(context, u?.optString("role", UserStore.getRole(context)) ?: UserStore.getRole(context))
                     UserStore.setUsername(context, u?.optString("username") ?: username)
                     UserStore.setBio(context, u?.optString("bio") ?: bio)
                     UserStore.setAvatarUrl(context, u?.optString("avatar_url") ?: avatarUrl)

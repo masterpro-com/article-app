@@ -1,6 +1,7 @@
 package online.uzarticle.edu.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import online.uzarticle.edu.R
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ChatMessage
 import online.uzarticle.edu.data.ChatRoom
@@ -526,7 +529,7 @@ private fun ChatRoomConversationScreen(
                         )
                         if (style.verified) {
                             Spacer(Modifier.width(4.dp))
-                            Icon(Icons.Rounded.Verified, contentDescription = null, tint = BrandBlue, modifier = Modifier.size(14.dp))
+                            Image(painter = painterResource(id = R.drawable.ic_telegram_verified), contentDescription = "Verified", modifier = Modifier.size(15.dp))
                         }
                     }
                     Text(

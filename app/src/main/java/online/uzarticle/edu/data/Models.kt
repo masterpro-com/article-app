@@ -40,7 +40,9 @@ data class AuthUser(
     val name: String,
     val username: String,
     val phone: String,
-    val role: String
+    val role: String,
+    val verified: Boolean = false,
+    val isPremium: Boolean = false
 )
 
 @Immutable
