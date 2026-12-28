@@ -98,6 +98,13 @@ import online.uzarticle.edu.ui.screens.HomeScreen
 import online.uzarticle.edu.ui.screens.MediaDetailScreen
 import online.uzarticle.edu.ui.screens.MediaScreen
 import online.uzarticle.edu.ui.screens.PublicProfileScreen
+import online.uzarticle.edu.ui.screens.EditProfileScreen
+import online.uzarticle.edu.ui.screens.WalletScreen
+import online.uzarticle.edu.ui.screens.LeaderboardScreen
+import online.uzarticle.edu.ui.screens.WheelScreen
+import online.uzarticle.edu.ui.screens.WritingScreen
+import online.uzarticle.edu.ui.screens.VocabularyScreen
+import online.uzarticle.edu.ui.screens.PdfLibraryScreen
 import online.uzarticle.edu.ui.screens.SavedScreen
 import online.uzarticle.edu.ui.screens.SettingsScreen
 import online.uzarticle.edu.ui.screens.SpeakingScreen
