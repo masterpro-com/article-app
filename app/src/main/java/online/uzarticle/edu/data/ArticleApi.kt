@@ -221,6 +221,13 @@ object ArticleApi {
                 if (user != null) {
                     UserStore.setDisplayName(context, user.name)
                     if (user.username.isNotBlank()) UserStore.setUsername(context, user.username)
+                    val uObj = obj?.optJSONObject("user")
+                    if (uObj != null) {
+                        val av = uObj.optString("avatar_url")
+                        if (av.isNotBlank()) UserStore.setAvatarUrl(context, av)
+                        val bio = uObj.optString("bio")
+                        if (bio.isNotBlank()) UserStore.setBio(context, bio)
+                    }
                 }
                 onSuccess(user)
             },
@@ -238,7 +245,8 @@ object ArticleApi {
         onError: (String) -> Unit
     ) {
         val payload = JSONObject()
-            .put("display_name", name)
+            .put("name", name.trim())
+            .put("display_name", name.trim())
             .put("username", username.trim().lowercase(Locale.US).removePrefix("@"))
             .put("email", email.trim().lowercase(Locale.US))
             .put("password", password)
