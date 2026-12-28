@@ -13,6 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +94,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -104,9 +107,11 @@ import online.uzarticle.edu.R
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.DownloadStore
+import online.uzarticle.edu.data.GlobalAudioPlayer
 import online.uzarticle.edu.data.MediaItem
 import online.uzarticle.edu.data.OAuthHelper
 import online.uzarticle.edu.data.UserStore
+import online.uzarticle.edu.ui.components.ActionAnimIcon
 import online.uzarticle.edu.ui.components.RawGifIcon
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.BrandEmerald
@@ -127,7 +132,8 @@ fun HomeScreen(
     onOpenArticle: (ArticleItem) -> Unit,
     onOpenMedia: (MediaItem) -> Unit,
     onOpenSpeaking: () -> Unit,
-    onOpenDataStorage: () -> Unit
+    onOpenDataStorage: () -> Unit,
+    onOpenSaved: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -144,15 +150,12 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(BrandBlue.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.article_logo),
+                            contentDescription = "Article Edu",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Article Edu", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -179,6 +182,11 @@ fun HomeScreen(
                     Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Speaking")
+                }
+                OutlinedButton(onClick = onOpenSaved, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Saved")
                 }
                 OutlinedButton(onClick = onOpenDataStorage, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Storage, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -269,15 +277,13 @@ fun ArticleReaderScreen(
                 liked = nowLiked
                 playLikeTrigger = if (nowLiked) playLikeTrigger + 1 else 0
             }) {
-                if (liked && playLikeTrigger > 0) {
-                    RawGifIcon(R.raw.anim_like, Icons.Rounded.Favorite, Color(0xFFE11D48), playTrigger = playLikeTrigger, modifier = Modifier.size(26.dp))
-                } else {
-                    Icon(
-                        imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = "Like",
-                        tint = if (liked) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                ActionAnimIcon(
+                    name = "like",
+                    settled = liked,
+                    playTrigger = if (liked) playLikeTrigger else 0,
+                    fallbackIcon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    modifier = Modifier.size(26.dp)
+                )
             }
             IconButton(onClick = {
                 val nowSaved = UserStore.toggleBookmark(context, "art_${article.id}")
@@ -285,15 +291,13 @@ fun ArticleReaderScreen(
                 playSaveTrigger = if (nowSaved) playSaveTrigger + 1 else 0
                 Toast.makeText(context, if (nowSaved) "Saved offline" else "Removed from saved", Toast.LENGTH_SHORT).show()
             }) {
-                if (saved && playSaveTrigger > 0) {
-                    RawGifIcon(R.raw.anim_bookmark, Icons.Rounded.Bookmark, MaterialTheme.colorScheme.primary, playTrigger = playSaveTrigger, modifier = Modifier.size(26.dp))
-                } else {
-                    Icon(
-                        imageVector = if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                        contentDescription = "Save",
-                        tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                ActionAnimIcon(
+                    name = "bookmark",
+                    settled = saved,
+                    playTrigger = if (saved) playSaveTrigger else 0,
+                    fallbackIcon = if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                    modifier = Modifier.size(26.dp)
+                )
             }
             IconButton(onClick = {
                 val share = Intent(Intent.ACTION_SEND).apply {
@@ -541,9 +545,8 @@ fun MediaDetailScreen(
     var playLikeTrigger by remember(item.id) { mutableStateOf(0) }
     var playSaveTrigger by remember(item.id) { mutableStateOf(0) }
 
-    var playing by remember(item.id) { mutableStateOf(false) }
-    var preparing by remember(item.id) { mutableStateOf(false) }
-    val playerRef = remember(item.id) { mutableStateOf<MediaPlayer?>(null) }
+    val isCurrentGlobal = GlobalAudioPlayer.currentMedia?.id == item.id
+    val playing = isCurrentGlobal && GlobalAudioPlayer.isPlaying
     var localFile by remember(item.id) { mutableStateOf(DownloadStore.findLocalFile(context, item.id)) }
     var downloading by remember(item.id) { mutableStateOf(false) }
 
@@ -554,12 +557,7 @@ fun MediaDetailScreen(
             Regex(".*\\.(mp3|wav|ogg|m4a)(\\?.*)?$").matches(lowerUrl)
         )
 
-    DisposableEffect(item.id) {
-        onDispose {
-            playerRef.value?.release()
-            playerRef.value = null
-        }
-    }
+    // Playback persists via GlobalAudioPlayer singleton across tabs
 
     val playBtnScale by animateFloatAsState(
         targetValue = if (playing) 1.03f else 1f,
@@ -600,37 +598,7 @@ fun MediaDetailScreen(
                     .background(Color.Black.copy(alpha = 0.48f))
                     .clickable {
                         if (isAudio || localFile != null) {
-                            val existing = playerRef.value
-                            if (existing != null && !preparing) {
-                                if (existing.isPlaying) { existing.pause(); playing = false }
-                                else { existing.start(); playing = true }
-                            } else if (!preparing) {
-                                preparing = true
-                                val src = localFile?.absolutePath ?: item.mediaUrl
-                                runCatching {
-                                    val mp = MediaPlayer().apply {
-                                        setAudioAttributes(
-                                            AudioAttributes.Builder()
-                                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                                .build()
-                                        )
-                                        setDataSource(src)
-                                        setOnPreparedListener { preparing = false; playing = true; it.start() }
-                                        setOnCompletionListener { playing = false }
-                                        setOnErrorListener { _, _, _ ->
-                                            preparing = false; playing = false
-                                            Toast.makeText(context, "Audio playback error", Toast.LENGTH_SHORT).show()
-                                            true
-                                        }
-                                        prepareAsync()
-                                    }
-                                    playerRef.value = mp
-                                }.onFailure {
-                                    preparing = false
-                                    Toast.makeText(context, "Cannot play audio", Toast.LENGTH_SHORT).show()
-                                }
-                            }
+                            GlobalAudioPlayer.toggleOrPlay(context, item)
                         } else if (item.mediaUrl.isNotBlank()) {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.mediaUrl))) }
                         }
@@ -691,16 +659,13 @@ fun MediaDetailScreen(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
                     ) {
-                        if (liked && playLikeTrigger > 0) {
-                            RawGifIcon(R.raw.anim_like, Icons.Rounded.Favorite, Color(0xFFE11D48), playTrigger = playLikeTrigger, modifier = Modifier.size(20.dp))
-                        } else {
-                            Icon(
-                                if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = null,
-                                tint = if (liked) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        ActionAnimIcon(
+                            name = "like",
+                            settled = liked,
+                            playTrigger = if (liked) playLikeTrigger else 0,
+                            fallbackIcon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            modifier = Modifier.size(20.dp)
+                        )
                         Spacer(Modifier.width(4.dp))
                         Text("Like", fontSize = 12.sp)
                     }
@@ -713,16 +678,13 @@ fun MediaDetailScreen(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
                     ) {
-                        if (saved && playSaveTrigger > 0) {
-                            RawGifIcon(R.raw.anim_bookmark, Icons.Rounded.Bookmark, MaterialTheme.colorScheme.primary, playTrigger = playSaveTrigger, modifier = Modifier.size(20.dp))
-                        } else {
-                            Icon(
-                                if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                                contentDescription = null,
-                                tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        ActionAnimIcon(
+                            name = "bookmark",
+                            settled = saved,
+                            playTrigger = if (saved) playSaveTrigger else 0,
+                            fallbackIcon = if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            modifier = Modifier.size(20.dp)
+                        )
                         Spacer(Modifier.width(4.dp))
                         Text("Save", fontSize = 12.sp)
                     }
@@ -843,7 +805,8 @@ fun SettingsScreen(
     onOpenDataStorage: () -> Unit,
     onOpenSpeaking: () -> Unit,
     biometricAvailable: Boolean,
-    onSignedOut: () -> Unit = {}
+    onSignedOut: () -> Unit = {},
+    onOpenSaved: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -936,6 +899,9 @@ fun SettingsScreen(
         }
 
         item { SectionTitle("Tools & Security", Icons.Rounded.Storage) }
+        item {
+            SettingsItem(Icons.Rounded.Bookmark, BrandEmerald, "Saved & Offline", "Bookmarked articles and media", onOpenSaved)
+        }
         item {
             SettingsItem(Icons.Rounded.Storage, BrandBlue, "Data & Storage", "7-day chart, cache & offline downloads", onOpenDataStorage)
         }

@@ -19,7 +19,17 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -31,11 +41,15 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -52,7 +66,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +81,7 @@ import androidx.fragment.app.FragmentActivity
 import online.uzarticle.edu.data.AppUpdateInfo
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
+import online.uzarticle.edu.data.GlobalAudioPlayer
 import online.uzarticle.edu.data.ChatRoom
 import online.uzarticle.edu.data.MediaItem
 import online.uzarticle.edu.data.OAuthHelper
@@ -74,6 +94,7 @@ import online.uzarticle.edu.ui.screens.DataStorageScreen
 import online.uzarticle.edu.ui.screens.HomeScreen
 import online.uzarticle.edu.ui.screens.MediaDetailScreen
 import online.uzarticle.edu.ui.screens.MediaScreen
+import online.uzarticle.edu.ui.screens.SavedScreen
 import online.uzarticle.edu.ui.screens.SettingsScreen
 import online.uzarticle.edu.ui.screens.SpeakingScreen
 import online.uzarticle.edu.ui.theme.ArticleEduTheme
@@ -184,6 +205,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var openedChatRoom by remember { mutableStateOf<ChatRoom?>(null) }
     var showDataStorage by remember { mutableStateOf(false) }
     var showSpeaking by remember { mutableStateOf(false) }
+    var showSaved by remember { mutableStateOf(false) }
     var updateDialog by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
     fun loadAll() {
@@ -225,13 +247,14 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
         openedChatRoom = null
         showDataStorage = false
         showSpeaking = false
+        showSaved = false
     }
 
     ArticleEduTheme(mode = themeMode) {
@@ -240,13 +263,22 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                 if (!showDetail) {
                     TopAppBar(
                         title = {
-                            Text(
-                                text = when (currentTab) {
-                                    Tab.HOME -> "Article Edu"
-                                    else -> currentTab.label
-                                },
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.article_logo),
+                                    contentDescription = "Article Edu",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = when (currentTab) {
+                                        Tab.HOME -> "Article Edu"
+                                        else -> currentTab.label
+                                    },
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -256,7 +288,50 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
             },
             bottomBar = {
                 if (!showDetail) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
+                    Column {
+                        val activeMedia = GlobalAudioPlayer.currentMedia
+                        if (activeMedia != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .clickable { openedMedia = activeMedia }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.article_logo),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = activeMedia.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (GlobalAudioPlayer.isPlaying) "Playing • Tap to open" else "Paused",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                                    )
+                                }
+                                IconButton(onClick = { GlobalAudioPlayer.togglePlayPause() }) {
+                                    Icon(
+                                        imageVector = if (GlobalAudioPlayer.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = "Play/Pause"
+                                    )
+                                }
+                                IconButton(onClick = { GlobalAudioPlayer.stop() }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Close")
+                                }
+                            }
+                        }
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
                         Tab.values().forEach { tab ->
                             val selected = currentTab == tab
                             NavigationBarItem(
@@ -272,6 +347,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                             )
                         }
                     }
+                    }
                 }
             }
         ) { innerPadding ->
@@ -282,6 +358,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     openedChatRoom != null -> "chat:${openedChatRoom!!.id}"
                     showDataStorage -> "storage"
                     showSpeaking -> "speaking"
+                    showSaved -> "saved"
                     else -> "tabs"
                 }
                 AnimatedContent(
@@ -313,6 +390,14 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                             DataStorageScreen(onBack = { showDataStorage = false }, onCacheCleared = { loadAll() })
                         key == "speaking" ->
                             SpeakingScreen(onBack = { showSpeaking = false })
+                        key == "saved" ->
+                            SavedScreen(
+                                articles = articles,
+                                media = media,
+                                onOpenArticle = { showSaved = false; openedArticle = it },
+                                onOpenMedia = { showSaved = false; openedMedia = it },
+                                onBack = { showSaved = false }
+                            )
                         else -> when (currentTab) {
                                 Tab.HOME -> HomeScreen(
                                     articles = articles,
@@ -323,7 +408,8 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenArticle = { openedArticle = it },
                                     onOpenMedia = { openedMedia = it },
                                     onOpenSpeaking = { showSpeaking = true },
-                                    onOpenDataStorage = { showDataStorage = true }
+                                    onOpenDataStorage = { showDataStorage = true },
+                                    onOpenSaved = { showSaved = true }
                                 )
                                 Tab.ARTICLES -> ArticlesScreen(
                                     articles = articles,
@@ -343,9 +429,11 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onThemeChange = { themeMode = it },
                                     onCheckUpdates = { checkUpdates(true) },
                                     onOpenDataStorage = { showDataStorage = true },
+                                    onOpenSaved = { showSaved = true },
                                     onOpenSpeaking = { showSpeaking = true },
                                     biometricAvailable = biometricAvailable,
-                                    onSignedOut = onSignedOut
+                                    onSignedOut = onSignedOut,
+                                    onOpenSaved = { showSaved = true }
                                 )
                             }
                     }
