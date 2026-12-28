@@ -33,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import online.uzarticle.edu.R
 import online.uzarticle.edu.data.ArticleApi
+import online.uzarticle.edu.data.OAuthHelper
 
 @Composable
 fun AuthGateScreen(
@@ -227,6 +229,13 @@ fun AuthGateScreen(
                     } else {
                         Text(if (isRegister) "Create Account" else "Sign In", fontWeight = FontWeight.Bold)
                     }
+                }
+
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    onClick = { OAuthHelper.openGoogleWebFallback(context) }
+                ) {
+                    Text("Continue with Google", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
