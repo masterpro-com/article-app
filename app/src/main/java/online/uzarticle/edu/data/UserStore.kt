@@ -21,6 +21,7 @@ object UserStore {
     private const val KEY_PHONE = "phone_number"
     private const val KEY_NAME = "display_name"
     private const val KEY_EMAIL = "user_email"
+    private const val KEY_USERNAME = "user_username"
     private const val KEY_TOKEN = "bearer_token"
     private const val KEY_BIO = "biometric_enabled"
     private const val KEY_HIGHLIGHTS = "highlights_json"
@@ -32,6 +33,7 @@ object UserStore {
     private var phoneCache: String = ""
     private var nameCache: String = ""
     private var emailCache: String = ""
+    private var usernameCache: String = ""
     private var tokenCache: String = ""
     private var bioCache: Boolean = false
     private var offlineSttCache: Boolean = false
@@ -48,6 +50,7 @@ object UserStore {
         phoneCache = p.getString(KEY_PHONE, "") ?: ""
         nameCache = p.getString(KEY_NAME, "") ?: ""
         emailCache = p.getString(KEY_EMAIL, "") ?: ""
+        usernameCache = p.getString(KEY_USERNAME, "") ?: ""
         tokenCache = p.getString(KEY_TOKEN, "") ?: ""
         bioCache = p.getBoolean(KEY_BIO, false)
         offlineSttCache = p.getBoolean(KEY_OFFLINE_STT, false)
@@ -114,6 +117,13 @@ object UserStore {
         prefs(ctx).edit().putString(KEY_EMAIL, emailCache).apply()
     }
 
+    fun getUsername(ctx: Context): String { ensureLoaded(ctx); return usernameCache }
+    fun setUsername(ctx: Context, username: String) {
+        ensureLoaded(ctx)
+        usernameCache = username.trim().lowercase().removePrefix("@")
+        prefs(ctx).edit().putString(KEY_USERNAME, usernameCache).apply()
+    }
+
     fun getToken(ctx: Context): String { ensureLoaded(ctx); return tokenCache }
     fun setToken(ctx: Context, token: String) {
         ensureLoaded(ctx)
@@ -126,10 +136,12 @@ object UserStore {
         tokenCache = ""
         nameCache = ""
         emailCache = ""
+        usernameCache = ""
         prefs(ctx).edit()
             .remove(KEY_TOKEN)
             .remove(KEY_NAME)
             .remove(KEY_EMAIL)
+            .remove(KEY_USERNAME)
             .apply()
     }
 

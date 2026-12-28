@@ -111,7 +111,6 @@ import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.DownloadStore
 import online.uzarticle.edu.data.GlobalAudioPlayer
 import online.uzarticle.edu.data.MediaItem
-import online.uzarticle.edu.data.OAuthHelper
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.components.ActionAnimIcon
 import online.uzarticle.edu.ui.components.RawGifIcon
@@ -138,7 +137,8 @@ fun HomeScreen(
     onOpenSaved: () -> Unit = {},
     onOpenGrammar: () -> Unit = {},
     onOpenListening: () -> Unit = {},
-    onOpenCards: () -> Unit = {}
+    onOpenCards: () -> Unit = {},
+    onOpenProfile: (String) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -237,7 +237,7 @@ fun HomeScreen(
         if (media.isNotEmpty()) {
             item { SectionTitle("Featured Media", Icons.Rounded.PlayCircle) }
             itemsIndexed(media.take(2), key = { _, it -> "h_med_${it.id}" }) { idx, item ->
-                StaggeredItem(idx + 5) { YouTubeMediaCard(item) { onOpenMedia(item) } }
+                StaggeredItem(idx + 5) { YouTubeMediaCard(item, onOpenProfile = onOpenProfile) { onOpenMedia(item) } }
             }
         }
     }
@@ -434,7 +434,8 @@ fun MediaScreen(
     media: List<MediaItem>,
     isLoading: Boolean,
     error: String?,
-    onOpenMedia: (MediaItem) -> Unit
+    onOpenMedia: (MediaItem) -> Unit,
+    onOpenProfile: (String) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -449,13 +450,13 @@ fun MediaScreen(
             item { Text("No media lessons synced yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         itemsIndexed(media, key = { _, it -> it.id }) { idx, item ->
-            StaggeredItem(idx) { YouTubeMediaCard(item) { onOpenMedia(item) } }
+            StaggeredItem(idx) { YouTubeMediaCard(item, onOpenProfile = onOpenProfile) { onOpenMedia(item) } }
         }
     }
 }
 
 @Composable
-fun YouTubeMediaCard(item: MediaItem, onClick: () -> Unit) {
+fun YouTubeMediaCard(item: MediaItem, onOpenProfile: (String) -> Unit = {}, onClick: () -> Unit) {
     val isAudio = item.mediaType.lowercase().contains("audio")
     val gradColors = if (isAudio) {
         listOf(Color(0xFF1E3A8A), Color(0xFF0F766E))
@@ -517,9 +518,12 @@ fun YouTubeMediaCard(item: MediaItem, onClick: () -> Unit) {
                 }
             }
 
-            // Channel avatar + title + meta row
+            // Channel avatar + title + meta row (tap to view creator profile)
             Row(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenProfile(item.authorName) }
+                    .padding(12.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 Box(
@@ -561,6 +565,7 @@ fun MediaDetailScreen(
     item: MediaItem,
     allMedia: List<MediaItem>,
     onSelectMedia: (MediaItem) -> Unit,
+    onOpenProfile: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -660,8 +665,11 @@ fun MediaDetailScreen(
                     Column {
                         Text(item.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.authorName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable { onOpenProfile(item.authorName) }
+                        ) {
+                            Text(item.authorName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.width(8.dp))
                             Icon(Icons.Rounded.Visibility, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
@@ -781,7 +789,7 @@ fun MediaDetailScreen(
             if (upNext.isNotEmpty()) {
                 item { SectionTitle("Up Next", Icons.Rounded.PlayCircle) }
                 items(upNext, key = { "next_${it.id}" }) { nextItem ->
-                    YouTubeMediaCard(nextItem) { onSelectMedia(nextItem) }
+                    YouTubeMediaCard(nextItem, onOpenProfile = onOpenProfile) { onSelectMedia(nextItem) }
                 }
             }
         }
@@ -833,7 +841,8 @@ fun SettingsScreen(
     onOpenSaved: () -> Unit = {},
     onOpenGrammar: () -> Unit = {},
     onOpenListening: () -> Unit = {},
-    onOpenCards: () -> Unit = {}
+    onOpenCards: () -> Unit = {},
+    onOpenProfile: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -855,32 +864,28 @@ fun SettingsScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            OAuthHelper.signInWithGoogleNative(
-                                context = context,
-                                scope = scope,
-                                onSuccess = { name ->
-                                    isSignedIn = true
-                                    signedInName = name
-                                    Toast.makeText(context, "Welcome, $name", Toast.LENGTH_SHORT).show()
-                                },
-                                onError = { err ->
-                                    Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                                }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier.size(48.dp).clip(CircleShape).background(BrandBlue.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = (signedInName.ifBlank { "A" }).take(1).uppercase(),
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
-                    ) {
-                        Text("Sign in with Google")
-                    }
-                    OutlinedButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { OAuthHelper.openTelegramSignIn(context) }
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Sign in with Telegram")
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(signedInName.ifBlank { "Article Student" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            val uname = UserStore.getUsername(context)
+                            Text(
+                                text = if (uname.isNotBlank()) "@$uname" else UserStore.getEmail(context),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     OutlinedTextField(
                         value = phoneInput,

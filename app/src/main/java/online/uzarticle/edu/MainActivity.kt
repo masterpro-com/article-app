@@ -97,6 +97,7 @@ import online.uzarticle.edu.ui.screens.ListeningScreen
 import online.uzarticle.edu.ui.screens.HomeScreen
 import online.uzarticle.edu.ui.screens.MediaDetailScreen
 import online.uzarticle.edu.ui.screens.MediaScreen
+import online.uzarticle.edu.ui.screens.PublicProfileScreen
 import online.uzarticle.edu.ui.screens.SavedScreen
 import online.uzarticle.edu.ui.screens.SettingsScreen
 import online.uzarticle.edu.ui.screens.SpeakingScreen
@@ -212,6 +213,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var showGrammar by remember { mutableStateOf(false) }
     var showListening by remember { mutableStateOf(false) }
     var showCards by remember { mutableStateOf(false) }
+    var openedProfileAuthor by remember { mutableStateOf<String?>(null) }
     var updateDialog by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
     fun loadAll() {
@@ -253,7 +255,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
@@ -264,6 +266,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         showGrammar = false
         showListening = false
         showCards = false
+        openedProfileAuthor = null
     }
 
     ArticleEduTheme(mode = themeMode) {
@@ -371,6 +374,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     showGrammar -> "grammar"
                     showListening -> "listening"
                     showCards -> "cards"
+                    openedProfileAuthor != null -> "profile:${openedProfileAuthor}"
                     else -> "tabs"
                 }
                 AnimatedContent(
@@ -394,6 +398,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                 item = openedMedia!!,
                                 allMedia = media,
                                 onSelectMedia = { openedMedia = it },
+                                onOpenProfile = { openedMedia = null; openedProfileAuthor = it },
                                 onBack = { openedMedia = null }
                             )
                         key.startsWith("chat:") && openedChatRoom != null ->
@@ -405,6 +410,13 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                         key == "grammar" -> GrammarScreen(onBack = { showGrammar = false })
                         key == "listening" -> ListeningScreen(onBack = { showListening = false })
                         key == "cards" -> FlashcardsScreen(onBack = { showCards = false })
+                        key.startsWith("profile:") && openedProfileAuthor != null ->
+                            PublicProfileScreen(
+                                authorName = openedProfileAuthor!!,
+                                allMedia = media,
+                                onOpenMedia = { openedProfileAuthor = null; openedMedia = it },
+                                onBack = { openedProfileAuthor = null }
+                            )
                         key == "saved" ->
                             SavedScreen(
                                 articles = articles,
@@ -427,7 +439,8 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenSaved = { showSaved = true },
                                     onOpenGrammar = { showGrammar = true },
                                     onOpenListening = { showListening = true },
-                                    onOpenCards = { showCards = true }
+                                    onOpenCards = { showCards = true },
+                                    onOpenProfile = { openedProfileAuthor = it }
                                 )
                                 Tab.ARTICLES -> ArticlesScreen(
                                     articles = articles,
@@ -439,7 +452,8 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     media = media,
                                     isLoading = loading,
                                     error = errorMsg,
-                                    onOpenMedia = { openedMedia = it }
+                                    onOpenMedia = { openedMedia = it },
+                                    onOpenProfile = { openedProfileAuthor = it }
                                 )
                                 Tab.CHAT -> ChatScreen(openedRoom = openedChatRoom, onOpenRoom = { openedChatRoom = it }, onCloseRoom = { openedChatRoom = null })
                                 Tab.SETTINGS -> SettingsScreen(

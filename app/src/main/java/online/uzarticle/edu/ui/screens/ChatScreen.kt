@@ -64,7 +64,6 @@ import online.uzarticle.edu.R
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ChatMessage
 import online.uzarticle.edu.data.ChatRoom
-import online.uzarticle.edu.data.OAuthHelper
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.components.RawGifIcon
 import online.uzarticle.edu.ui.theme.BrandBlue
@@ -131,34 +130,8 @@ fun ChatScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Sign in to Chat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text("Sign in with Google or Telegram to open your chats, support, and AI assistant.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Sign in with your email and password to open your chats, support, and AI assistant.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        }
-                        Button(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                OAuthHelper.signInWithGoogleNative(
-                                    context = context,
-                                    scope = scope,
-                                    onSuccess = { name ->
-                                        token = UserStore.getToken(context)
-                                        Toast.makeText(context, "Welcome, $name", Toast.LENGTH_SHORT).show()
-                                    },
-                                    onError = { err ->
-                                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                                    }
-                                )
-                            }
-                        ) {
-                            Text("Sign in with Google")
-                        }
-                        OutlinedButton(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { OAuthHelper.openTelegramSignIn(context) }
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Sign in with Telegram")
                         }
                     }
                 }
@@ -170,7 +143,7 @@ fun ChatScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (UserStore.getDisplayName(context).isNotBlank()) "Chats • ${UserStore.getDisplayName(context)}" else "Chats (24/7 API)",
+                        text = if (UserStore.getDisplayName(context).isNotBlank()) "Chats • ${UserStore.getDisplayName(context)}" else "Chats",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
@@ -195,7 +168,7 @@ fun ChatScreen(
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(errorMsg ?: "Error", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
                         Text(
-                            "Please sign in again with Google or Telegram if your session expired.",
+                            "Please sign out and sign in again with your email and password if your session expired.",
                             color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
                             fontSize = 11.sp
                         )

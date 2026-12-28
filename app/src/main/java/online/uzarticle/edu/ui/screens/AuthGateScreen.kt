@@ -15,14 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
@@ -32,11 +30,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +47,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import online.uzarticle.edu.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -60,20 +54,18 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import online.uzarticle.edu.R
 import online.uzarticle.edu.data.ArticleApi
-import online.uzarticle.edu.data.OAuthHelper
-import online.uzarticle.edu.ui.theme.BrandBlue
-import online.uzarticle.edu.ui.theme.BrandEmerald
 
 @Composable
 fun AuthGateScreen(
     onAuthenticated: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var isRegister by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -101,7 +93,7 @@ fun AuthGateScreen(
         Text("Article Edu", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Sign in to access articles, media, speaking, and chat",
+            text = "Sign in with your Email & Password",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -145,6 +137,14 @@ fun AuthGateScreen(
                         onValueChange = { name = it },
                         label = { Text("Full Name") },
                         leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = { username = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' } },
+                        label = { Text("Username (without @)") },
+                        leadingIcon = { Icon(Icons.Rounded.AlternateEmail, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -205,6 +205,7 @@ fun AuthGateScreen(
                             ArticleApi.registerWithEmail(
                                 context = context,
                                 name = name.trim(),
+                                username = username.trim(),
                                 email = email.trim(),
                                 password = password,
                                 onSuccess = { busy = false; onAuthenticated() },
@@ -226,48 +227,6 @@ fun AuthGateScreen(
                     } else {
                         Text(if (isRegister) "Create Account" else "Sign In", fontWeight = FontWeight.Bold)
                     }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    HorizontalDivider(modifier = Modifier.weight(1f))
-                    Text(
-                        text = "  OR  ",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    HorizontalDivider(modifier = Modifier.weight(1f))
-                }
-
-                OutlinedButton(
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    enabled = !busy,
-                    onClick = {
-                        errorMsg = null
-                        OAuthHelper.signInWithGoogleNative(
-                            context = context,
-                            scope = scope,
-                            onSuccess = { onAuthenticated() },
-                            onError = { err -> errorMsg = err }
-                        )
-                    }
-                ) {
-                    Text("Sign in with Google", fontWeight = FontWeight.SemiBold)
-                }
-
-                OutlinedButton(
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    enabled = !busy,
-                    onClick = {
-                        errorMsg = null
-                        OAuthHelper.openTelegramSignIn(context)
-                    }
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp), tint = BrandEmerald)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Sign in with Telegram", fontWeight = FontWeight.SemiBold)
                 }
             }
         }

@@ -218,7 +218,10 @@ object ArticleApi {
                 UserStore.setToken(context, token)
                 UserStore.setEmail(context, email)
                 val user = parseAuthUser(json)
-                if (user != null) UserStore.setDisplayName(context, user.name)
+                if (user != null) {
+                    UserStore.setDisplayName(context, user.name)
+                    if (user.username.isNotBlank()) UserStore.setUsername(context, user.username)
+                }
                 onSuccess(user)
             },
             onError = onError
@@ -228,6 +231,7 @@ object ArticleApi {
     fun registerWithEmail(
         context: Context,
         name: String,
+        username: String = "",
         email: String,
         password: String,
         onSuccess: (AuthUser?) -> Unit,
@@ -235,6 +239,7 @@ object ArticleApi {
     ) {
         val payload = JSONObject()
             .put("display_name", name)
+            .put("username", username.trim().lowercase(Locale.US).removePrefix("@"))
             .put("email", email.trim().lowercase(Locale.US))
             .put("password", password)
         postJsonAuth(
@@ -250,6 +255,7 @@ object ArticleApi {
                 }
                 UserStore.setToken(context, token)
                 UserStore.setDisplayName(context, name)
+                if (username.isNotBlank()) UserStore.setUsername(context, username)
                 UserStore.setEmail(context, email)
                 onSuccess(parseAuthUser(json))
             },
