@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 object OAuthHelper {
     const val REDIRECT_URI = "articleedu://auth"
     // Note: Credential Manager setServerClientId requires the project's Web Client ID.
-    const val GOOGLE_CLIENT_ID = "373894890673-saej1h08bcrc5vtdg5aqr0bup9na0apd.apps.googleusercontent.com"
+    const val GOOGLE_CLIENT_ID = "373894890673-oijjdpqij5l34dtfguo56abc72q76ebd.apps.googleusercontent.com"
 
     private const val GOOGLE_URL = "https://uzarticle.online/auth?provider=google&app_redirect=articleedu://auth"
     private const val TELEGRAM_URL = "https://uzarticle.online/api/auth/telegram/start?next=%2Fauth%3Fapp_redirect%3Darticleedu%3A%2F%2Fauth"
