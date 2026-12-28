@@ -25,6 +25,8 @@ object UserStore {
     private const val KEY_BIO_TEXT = "user_bio_text"
     private const val KEY_AVATAR = "user_avatar_url"
     private const val KEY_BAND = "user_target_band"
+    private const val KEY_PREM_THEME = "user_premium_theme"
+    private const val KEY_STATUS = "user_custom_status"
     private const val KEY_TOKEN = "bearer_token"
     private const val KEY_BIO = "biometric_enabled"
     private const val KEY_HIGHLIGHTS = "highlights_json"
@@ -40,6 +42,8 @@ object UserStore {
     private var bioTextCache: String = ""
     private var avatarCache: String = ""
     private var bandCache: String = "7.5"
+    private var premThemeCache: String = "default"
+    private var statusCache: String = ""
     private var tokenCache: String = ""
     private var bioCache: Boolean = false
     private var offlineSttCache: Boolean = false
@@ -60,6 +64,8 @@ object UserStore {
         bioTextCache = p.getString(KEY_BIO_TEXT, "") ?: ""
         avatarCache = p.getString(KEY_AVATAR, "") ?: ""
         bandCache = p.getString(KEY_BAND, "7.5") ?: "7.5"
+        premThemeCache = p.getString(KEY_PREM_THEME, "default") ?: "default"
+        statusCache = p.getString(KEY_STATUS, "") ?: ""
         tokenCache = p.getString(KEY_TOKEN, "") ?: ""
         bioCache = p.getBoolean(KEY_BIO, false)
         offlineSttCache = p.getBoolean(KEY_OFFLINE_STT, false)
@@ -152,6 +158,20 @@ object UserStore {
         ensureLoaded(ctx)
         bandCache = band.trim().ifBlank { "7.5" }
         prefs(ctx).edit().putString(KEY_BAND, bandCache).apply()
+    }
+
+    fun getPremiumTheme(ctx: Context): String { ensureLoaded(ctx); return premThemeCache }
+    fun setPremiumTheme(ctx: Context, themeKey: String) {
+        ensureLoaded(ctx)
+        premThemeCache = themeKey.trim().ifBlank { "default" }
+        prefs(ctx).edit().putString(KEY_PREM_THEME, premThemeCache).apply()
+    }
+
+    fun getCustomStatus(ctx: Context): String { ensureLoaded(ctx); return statusCache }
+    fun setCustomStatus(ctx: Context, status: String) {
+        ensureLoaded(ctx)
+        statusCache = status.trim().take(32)
+        prefs(ctx).edit().putString(KEY_STATUS, statusCache).apply()
     }
 
     fun getToken(ctx: Context): String { ensureLoaded(ctx); return tokenCache }

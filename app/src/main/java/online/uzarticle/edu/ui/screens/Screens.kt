@@ -1,5 +1,7 @@
 package online.uzarticle.edu.ui.screens
 
+import androidx.compose.material.icons.rounded.WorkspacePremium
+
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Language
@@ -869,7 +871,28 @@ fun SettingsScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     var showSecurityDialog by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
+    var showPremiumDialog by remember { mutableStateOf(false) }
+    var premiumTheme by remember { mutableStateOf(UserStore.getPremiumTheme(context)) }
+    var customStatus by remember { mutableStateOf(UserStore.getCustomStatus(context)) }
     var savingProfile by remember { mutableStateOf(false) }
+
+    val premiumThemes = listOf(
+        Triple("default", "Standard", listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surface)),
+        Triple("amber", "Amber Sunset", listOf(Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B))),
+        Triple("ocean", "Ocean Blue", listOf(Color(0xFF0369A1), Color(0xFF0284C7), Color(0xFF38BDF8))),
+        Triple("emerald", "Emerald", listOf(Color(0xFF047857), Color(0xFF059669), Color(0xFF10B981))),
+        Triple("violet", "Royal Violet", listOf(Color(0xFF5B21B6), Color(0xFF7C3AED), Color(0xFFA78BFA))),
+        Triple("midnight", "Midnight", listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF334155)))
+    )
+    val isPremiumHero = premiumTheme != "default"
+    val activeColors = premiumThemes.firstOrNull { it.first == premiumTheme }?.third
+        ?: listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surface)
+    val activeThemeName = premiumThemes.firstOrNull { it.first == premiumTheme }?.second ?: "Standard"
+    val heroFg = if (isPremiumHero) Color.White else MaterialTheme.colorScheme.onSurface
+    val heroSub = if (isPremiumHero) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val heroPillBg = if (isPremiumHero) Color.White.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceVariant
+    val heroBtnBg = if (isPremiumHero) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant
+    val heroBtnBorder = if (isPremiumHero) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant
 
     val handleText = if (username.isNotBlank()) "@$username" else email.substringBefore("@").let { if (it.isNotBlank()) "@$it" else "@learner" }
     val initialChar = displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "A"
@@ -885,9 +908,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B))
-                        )
+                        Brush.verticalGradient(colors = activeColors)
                     )
                     .padding(horizontal = 18.dp, vertical = 22.dp)
             ) {
@@ -938,7 +959,7 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = displayName,
-                            color = Color.White,
+                            color = heroFg,
                             fontSize = 21.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
@@ -956,8 +977,8 @@ fun SettingsScreen(
                     Spacer(Modifier.height(3.dp))
 
                     Text(
-                        text = "$handleText · Band $targetBand",
-                        color = Color.White.copy(alpha = 0.92f),
+                        text = if (customStatus.isNotBlank()) "$handleText · $customStatus · Band $targetBand" else "$handleText · Band $targetBand",
+                        color = heroSub,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -967,7 +988,7 @@ fun SettingsScreen(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = bio,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = heroSub,
                             fontSize = 12.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -983,11 +1004,11 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        HeroStatPill("Level 1")
+                        HeroStatPill("Level 1", heroPillBg, heroFg)
                         Spacer(Modifier.width(8.dp))
-                        HeroStatPill("0 XP")
+                        HeroStatPill("0 XP", heroPillBg, heroFg)
                         Spacer(Modifier.width(8.dp))
-                        HeroStatPill("Target $targetBand")
+                        HeroStatPill("Target $targetBand", heroPillBg, heroFg)
                     }
 
                     Spacer(Modifier.height(14.dp))
@@ -1001,12 +1022,12 @@ fun SettingsScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.22f))
-                                .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                .background(heroBtnBg)
+                                .border(1.dp, heroBtnBorder, RoundedCornerShape(12.dp))
                                 .clickable { showEditDialog = true }
                                 .padding(horizontal = 18.dp, vertical = 9.dp)
                         ) {
-                            Text("Edit Profile", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Edit Profile", color = heroFg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                         Spacer(Modifier.width(10.dp))
                         Box(
@@ -1102,6 +1123,14 @@ fun SettingsScreen(
                             }
                     }
                 }
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.WorkspacePremium,
+                    badgeColor = Color(0xFFD97706),
+                    title = "Premium Profile & Design",
+                    subtitle = "$activeThemeName · Customize theme & status",
+                    onClick = { showPremiumDialog = true }
+                )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 SettingsGroupRow(
                     icon = Icons.Rounded.Code,
@@ -1282,6 +1311,74 @@ fun SettingsScreen(
         )
     }
 
+    if (showPremiumDialog) {
+        var statusDraft by remember { mutableStateOf(customStatus) }
+        AlertDialog(
+            onDismissRequest = { showPremiumDialog = false },
+            title = { Text("Premium Profile & Design", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Choose your profile card theme and optional status badge.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    premiumThemes.forEach { (key, label, colors) ->
+                        val selected = key == premiumTheme
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                .border(
+                                    width = if (selected) 1.5.dp else 0.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable {
+                                    premiumTheme = key
+                                    UserStore.setPremiumTheme(context, key)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(colors = colors))
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            if (selected) {
+                                Text("Active", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = statusDraft,
+                        onValueChange = { statusDraft = it.take(32) },
+                        label = { Text("Status Badge (e.g. Developer)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    customStatus = statusDraft.trim()
+                    UserStore.setCustomStatus(context, customStatus)
+                    showPremiumDialog = false
+                    Toast.makeText(context, "Design updated", Toast.LENGTH_SHORT).show()
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPremiumDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showSecurityDialog) {
         AlertDialog(
             onDismissRequest = { showSecurityDialog = false },
@@ -1344,14 +1441,14 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun HeroStatPill(text: String) {
+private fun HeroStatPill(text: String, bg: Color, fg: Color) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Color.White.copy(alpha = 0.24f))
+            .background(bg)
             .padding(horizontal = 12.dp, vertical = 5.dp)
     ) {
-        Text(text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
