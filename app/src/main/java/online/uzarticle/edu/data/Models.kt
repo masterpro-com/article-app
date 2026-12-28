@@ -63,3 +63,29 @@ data class ChatMessage(
     val text: String,
     val createdAt: String
 )
+
+@Immutable
+data class GrammarItem(
+    val id: String,
+    val title: String,
+    val level: String,
+    val summary: String,
+    val body: String
+)
+
+@Immutable
+data class ListeningItem(
+    val id: String,
+    val title: String,
+    val level: String,
+    val description: String,
+    val audioUrl: String
+)
+
+@Immutable
+data class FlashcardItem(
+    val id: String,
+    val word: String,
+    val meaning: String,
+    val example: String
+)

@@ -57,7 +57,9 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Highlight
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
@@ -133,7 +135,10 @@ fun HomeScreen(
     onOpenMedia: (MediaItem) -> Unit,
     onOpenSpeaking: () -> Unit,
     onOpenDataStorage: () -> Unit,
-    onOpenSaved: () -> Unit = {}
+    onOpenSaved: () -> Unit = {},
+    onOpenGrammar: () -> Unit = {},
+    onOpenListening: () -> Unit = {},
+    onOpenCards: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -181,7 +186,7 @@ fun HomeScreen(
                 Button(onClick = onOpenSpeaking, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Speaking")
+                    Text("Speaking", maxLines = 1, fontSize = 12.sp)
                 }
                 OutlinedButton(onClick = onOpenSaved, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -191,7 +196,26 @@ fun HomeScreen(
                 OutlinedButton(onClick = onOpenDataStorage, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Storage, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Storage")
+                    Text("Storage", maxLines = 1, fontSize = 12.sp)
+                }
+            }
+        }
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onOpenGrammar, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)) {
+                    Icon(Icons.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp), tint = BrandEmerald)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Grammar", maxLines = 1, fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = onOpenListening, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)) {
+                    Icon(Icons.Rounded.Headphones, contentDescription = null, modifier = Modifier.size(16.dp), tint = BrandBlue)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Listening", maxLines = 1, fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = onOpenCards, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)) {
+                    Icon(Icons.Rounded.Style, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF8B5CF6))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Cards", maxLines = 1, fontSize = 12.sp)
                 }
             }
         }
@@ -806,7 +830,10 @@ fun SettingsScreen(
     onOpenSpeaking: () -> Unit,
     biometricAvailable: Boolean,
     onSignedOut: () -> Unit = {},
-    onOpenSaved: () -> Unit = {}
+    onOpenSaved: () -> Unit = {},
+    onOpenGrammar: () -> Unit = {},
+    onOpenListening: () -> Unit = {},
+    onOpenCards: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

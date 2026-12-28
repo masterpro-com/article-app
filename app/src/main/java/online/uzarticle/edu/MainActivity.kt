@@ -91,6 +91,9 @@ import online.uzarticle.edu.ui.screens.ArticlesScreen
 import online.uzarticle.edu.ui.screens.AuthGateScreen
 import online.uzarticle.edu.ui.screens.ChatScreen
 import online.uzarticle.edu.ui.screens.DataStorageScreen
+import online.uzarticle.edu.ui.screens.FlashcardsScreen
+import online.uzarticle.edu.ui.screens.GrammarScreen
+import online.uzarticle.edu.ui.screens.ListeningScreen
 import online.uzarticle.edu.ui.screens.HomeScreen
 import online.uzarticle.edu.ui.screens.MediaDetailScreen
 import online.uzarticle.edu.ui.screens.MediaScreen
@@ -206,6 +209,9 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var showDataStorage by remember { mutableStateOf(false) }
     var showSpeaking by remember { mutableStateOf(false) }
     var showSaved by remember { mutableStateOf(false) }
+    var showGrammar by remember { mutableStateOf(false) }
+    var showListening by remember { mutableStateOf(false) }
+    var showCards by remember { mutableStateOf(false) }
     var updateDialog by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
     fun loadAll() {
@@ -247,7 +253,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
@@ -255,6 +261,9 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         showDataStorage = false
         showSpeaking = false
         showSaved = false
+        showGrammar = false
+        showListening = false
+        showCards = false
     }
 
     ArticleEduTheme(mode = themeMode) {
@@ -359,6 +368,9 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     showDataStorage -> "storage"
                     showSpeaking -> "speaking"
                     showSaved -> "saved"
+                    showGrammar -> "grammar"
+                    showListening -> "listening"
+                    showCards -> "cards"
                     else -> "tabs"
                 }
                 AnimatedContent(
@@ -390,6 +402,9 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                             DataStorageScreen(onBack = { showDataStorage = false }, onCacheCleared = { loadAll() })
                         key == "speaking" ->
                             SpeakingScreen(onBack = { showSpeaking = false })
+                        key == "grammar" -> GrammarScreen(onBack = { showGrammar = false })
+                        key == "listening" -> ListeningScreen(onBack = { showListening = false })
+                        key == "cards" -> FlashcardsScreen(onBack = { showCards = false })
                         key == "saved" ->
                             SavedScreen(
                                 articles = articles,
@@ -409,7 +424,10 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenMedia = { openedMedia = it },
                                     onOpenSpeaking = { showSpeaking = true },
                                     onOpenDataStorage = { showDataStorage = true },
-                                    onOpenSaved = { showSaved = true }
+                                    onOpenSaved = { showSaved = true },
+                                    onOpenGrammar = { showGrammar = true },
+                                    onOpenListening = { showListening = true },
+                                    onOpenCards = { showCards = true }
                                 )
                                 Tab.ARTICLES -> ArticlesScreen(
                                     articles = articles,

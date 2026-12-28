@@ -202,7 +202,7 @@ object ArticleApi {
         onError: (String) -> Unit
     ) {
         val payload = JSONObject()
-            .put("email", email)
+            .put("email", email.trim().lowercase(Locale.US))
             .put("password", password)
         postJsonAuth(
             context = context,
@@ -235,7 +235,7 @@ object ArticleApi {
     ) {
         val payload = JSONObject()
             .put("display_name", name)
-            .put("email", email)
+            .put("email", email.trim().lowercase(Locale.US))
             .put("password", password)
         postJsonAuth(
             context = context,
@@ -384,6 +384,103 @@ object ArticleApi {
             text = o.optString("text", ""),
             createdAt = o.optString("created_at", "")
         )
+    }
+
+    fun fetchParsedGrammar(
+        context: Context,
+        onResult: (items: List<GrammarItem>, fromCache: Boolean) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val path = "/v1/grammar"
+        exec.execute {
+            val cached = prefs.getString(path, null)
+            if (cached != null) {
+                val parsed = parseGrammar(cached)
+                main.post { onResult(parsed, true) }
+            }
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000; readTimeout = 12000; requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                }
+                if (conn.responseCode !in 200..299) throw RuntimeException("HTTP ${conn.responseCode}")
+                val body = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+                prefs.edit().putString(path, body).apply()
+                main.post { onResult(parseGrammar(body), false) }
+            } catch (e: Exception) {
+                if (cached == null) main.post { onError(e.message ?: "Network error") }
+            } finally { conn?.disconnect() }
+        }
+    }
+
+    fun fetchParsedListening(
+        context: Context,
+        onResult: (items: List<ListeningItem>, fromCache: Boolean) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val path = "/v1/listening"
+        exec.execute {
+            val cached = prefs.getString(path, null)
+            if (cached != null) {
+                val parsed = parseListening(cached)
+                main.post { onResult(parsed, true) }
+            }
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000; readTimeout = 12000; requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                }
+                if (conn.responseCode !in 200..299) throw RuntimeException("HTTP ${conn.responseCode}")
+                val body = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+                prefs.edit().putString(path, body).apply()
+                main.post { onResult(parseListening(body), false) }
+            } catch (e: Exception) {
+                if (cached == null) main.post { onError(e.message ?: "Network error") }
+            } finally { conn?.disconnect() }
+        }
+    }
+
+    private fun parseGrammar(rawJson: String): List<GrammarItem> {
+        val arr = extractArray(rawJson, "grammar")
+        val out = ArrayList<GrammarItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val content = stripHtml(firstNonEmpty(o.optString("content"), o.optString("body"), o.optString("explanation"), o.optString("summary")))
+            out.add(
+                GrammarItem(
+                    id = o.optString("id", "$i"),
+                    title = firstNonEmpty(o.optString("title"), "Grammar Lesson"),
+                    level = firstNonEmpty(o.optString("level"), "ALL"),
+                    summary = stripHtml(firstNonEmpty(o.optString("summary"), o.optString("excerpt"), content.take(120))),
+                    body = content
+                )
+            )
+        }
+        return out
+    }
+
+    private fun parseListening(rawJson: String): List<ListeningItem> {
+        val arr = extractArray(rawJson, "listening")
+        val out = ArrayList<ListeningItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(
+                ListeningItem(
+                    id = o.optString("id", "$i"),
+                    title = firstNonEmpty(o.optString("title"), "Listening Track"),
+                    level = firstNonEmpty(o.optString("level"), "ALL"),
+                    description = stripHtml(firstNonEmpty(o.optString("description"), o.optString("summary"), o.optString("transcript"))),
+                    audioUrl = firstNonEmpty(o.optString("audio_url"), o.optString("media_url"), o.optString("url"))
+                )
+            )
+        }
+        return out
     }
 
     fun parseArticles(rawJson: String): List<ArticleItem> {
