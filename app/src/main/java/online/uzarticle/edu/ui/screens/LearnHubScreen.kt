@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,7 +26,6 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -58,11 +55,9 @@ private data class HubTile(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LearnHubScreen(
-    gameEnabled: Boolean = true,
     pdfEnabled: Boolean = true,
     walletEnabled: Boolean = true,
     onBack: () -> Unit,
-    onOpenGame: () -> Unit,
     onOpenGrammar: () -> Unit,
     onOpenListening: () -> Unit,
     onOpenVocabulary: () -> Unit,
@@ -98,7 +93,7 @@ fun LearnHubScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Learn & Games", fontWeight = FontWeight.Bold) },
+            title = { Text("Learn", fontWeight = FontWeight.Bold) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -111,48 +106,6 @@ fun LearnHubScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (gameEnabled) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenGame() },
-                        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF1E1B4B), Color(0xFF7C2D12))
-                                    )
-                                )
-                                .padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Rounded.SportsEsports,
-                                    contentDescription = "Level Devil",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Level Devil", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                                Text("Offline built-in mini game · Play instantly", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
-                            }
-                        }
-                    }
-                }
-            }
-
             item {
                 Text(
                     "STUDY TOOLS",
@@ -163,8 +116,7 @@ fun LearnHubScreen(
                 )
             }
 
-            val rows = learningTiles.chunked(2)
-            rows.forEach { pair ->
+            learningTiles.chunked(2).forEach { pair ->
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

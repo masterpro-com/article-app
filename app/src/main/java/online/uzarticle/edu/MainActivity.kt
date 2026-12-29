@@ -57,7 +57,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import online.uzarticle.edu.ui.components.AppDrawerContent
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -100,7 +107,6 @@ import online.uzarticle.edu.ui.screens.AuthGateScreen
 import online.uzarticle.edu.ui.screens.ChatScreen
 import online.uzarticle.edu.ui.screens.DataStorageScreen
 import online.uzarticle.edu.ui.screens.FlashcardsScreen
-import online.uzarticle.edu.ui.screens.GameScreen
 import online.uzarticle.edu.ui.screens.GrammarScreen
 import online.uzarticle.edu.ui.screens.LearnHubScreen
 import online.uzarticle.edu.ui.screens.SecurityDevicesScreen
@@ -236,6 +242,8 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     val context = LocalContext.current
     var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
     var currentTab by remember { mutableStateOf(Tab.HOME) }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
 
     var articles by remember { mutableStateOf<List<ArticleItem>>(emptyList()) }
     var media by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
@@ -259,7 +267,6 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var showWriting by remember { mutableStateOf(false) }
     var showVocabulary by remember { mutableStateOf(false) }
     var showPdfLibrary by remember { mutableStateOf(false) }
-    var showGame by remember { mutableStateOf(false) }
     var showLearnHub by remember { mutableStateOf(false) }
     var showSecurityDevices by remember { mutableStateOf(false) }
     var remoteConfig by remember { mutableStateOf(RemoteAppConfig()) }
@@ -306,7 +313,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showVocabulary || showPdfLibrary
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showVocabulary || showPdfLibrary || showLearnHub || showSecurityDevices
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
@@ -325,13 +332,45 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         showWriting = false
         showVocabulary = false
         showPdfLibrary = false
+        showLearnHub = false
+        showSecurityDevices = false
     }
 
     ArticleEduTheme(mode = themeMode) {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = !showDetail,
+            drawerContent = {
+                AppDrawerContent(
+                    pdfEnabled = remoteConfig.flags.pdfEnabled,
+                    walletEnabled = remoteConfig.flags.walletEnabled,
+                    onOpenEditProfile = { drawerScope.launch { drawerState.close() }; showEditProfile = true },
+                    onOpenGrammar = { drawerScope.launch { drawerState.close() }; showGrammar = true },
+                    onOpenListening = { drawerScope.launch { drawerState.close() }; showListening = true },
+                    onOpenVocabulary = { drawerScope.launch { drawerState.close() }; showVocabulary = true },
+                    onOpenCards = { drawerScope.launch { drawerState.close() }; showCards = true },
+                    onOpenWriting = { drawerScope.launch { drawerState.close() }; showWriting = true },
+                    onOpenSpeaking = { drawerScope.launch { drawerState.close() }; showSpeaking = true },
+                    onOpenPdfLibrary = { drawerScope.launch { drawerState.close() }; showPdfLibrary = true },
+                    onOpenSaved = { drawerScope.launch { drawerState.close() }; showSaved = true },
+                    onOpenWallet = { drawerScope.launch { drawerState.close() }; showWallet = true },
+                    onOpenLeaderboard = { drawerScope.launch { drawerState.close() }; showLeaderboard = true },
+                    onOpenWheel = { drawerScope.launch { drawerState.close() }; showWheel = true },
+                    onOpenSecurityDevices = { drawerScope.launch { drawerState.close() }; showSecurityDevices = true },
+                    onOpenDataStorage = { drawerScope.launch { drawerState.close() }; showDataStorage = true },
+                    onOpenSettings = { drawerScope.launch { drawerState.close() }; currentTab = Tab.SETTINGS }
+                )
+            }
+        ) {
         Scaffold(
             topBar = {
                 if (!showDetail) {
                     TopAppBar(
+                        navigationIcon = {
+                            IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
+                                Icon(Icons.Rounded.Menu, contentDescription = "Menu")
+                            }
+                        },
                         title = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Image(
@@ -440,7 +479,6 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     showWriting -> "writing"
                     showVocabulary -> "vocabulary"
                     showPdfLibrary -> "pdf_library"
-                    showGame -> "game"
                     showLearnHub -> "learn_hub"
                     showSecurityDevices -> "security_devices"
                     else -> "tabs"
@@ -485,17 +523,14 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                         key == "writing" -> WritingScreen(onBack = { showWriting = false })
                         key == "vocabulary" -> VocabularyScreen(onBack = { showVocabulary = false })
                         key == "pdf_library" -> PdfLibraryScreen(onBack = { showPdfLibrary = false })
-                        key == "game" -> GameScreen(onBack = { showGame = false })
                         key == "security_devices" -> SecurityDevicesScreen(
                             onBack = { showSecurityDevices = false },
                             onAccountDeleted = { showSecurityDevices = false; onSignedOut() }
                         )
                         key == "learn_hub" -> LearnHubScreen(
-                            gameEnabled = remoteConfig.flags.gameEnabled,
                             pdfEnabled = remoteConfig.flags.pdfEnabled,
                             walletEnabled = remoteConfig.flags.walletEnabled,
                             onBack = { showLearnHub = false },
-                            onOpenGame = { showLearnHub = false; showGame = true },
                             onOpenGrammar = { showLearnHub = false; showGrammar = true },
                             onOpenListening = { showLearnHub = false; showListening = true },
                             onOpenVocabulary = { showLearnHub = false; showVocabulary = true },
@@ -539,8 +574,6 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenCards = { showCards = true },
                                     onOpenProfile = { openedProfileAuthor = it },
                                     onOpenLearnHub = { showLearnHub = true },
-                                    onOpenGame = { showGame = true },
-                                    gameEnabled = remoteConfig.flags.gameEnabled,
                                     announcementTitle = remoteConfig.announcement.title,
                                     announcementBody = remoteConfig.announcement.body,
                                     announcementEnabled = remoteConfig.announcement.enabled
@@ -586,6 +619,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     }
                 }
             }
+        }
         }
 
         val upd = updateDialog

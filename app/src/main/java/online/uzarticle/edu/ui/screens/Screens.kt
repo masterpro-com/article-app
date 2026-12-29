@@ -175,8 +175,6 @@ fun HomeScreen(
     onOpenCards: () -> Unit = {},
     onOpenProfile: (String) -> Unit = {},
     onOpenLearnHub: () -> Unit = {},
-    onOpenGame: () -> Unit = {},
-    gameEnabled: Boolean = true,
     announcementTitle: String = "",
     announcementBody: String = "",
     announcementEnabled: Boolean = false
@@ -230,28 +228,21 @@ fun HomeScreen(
             }
         }
 
-        item(key = "home_learn_game_hub") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).clickable { onOpenLearnHub() },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        item(key = "home_learn_hub") {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onOpenLearnHub() },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                    Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
                         Text("Learn Hub", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("Study tools, PDF & rewards", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (gameEnabled) {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.weight(1f).clickable { onOpenGame() },
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1B4B))
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-                            Text("Level Devil", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("Offline built-in game", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
-                        }
+                        Text("Grammar, Listening, PDF, Vocabulary & Rewards", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -1349,8 +1340,8 @@ fun SettingsScreen(
                 SettingsGroupRow(
                     icon = Icons.Rounded.MenuBook,
                     badgeColor = Color(0xFF059669),
-                    title = "Learn & Games Hub",
-                    subtitle = "Grammar, Listening, PDF, Rewards & Level Devil",
+                    title = "Learn Hub",
+                    subtitle = "Grammar, Listening, PDF, Vocabulary & Rewards",
                     onClick = onOpenLearnHub
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
