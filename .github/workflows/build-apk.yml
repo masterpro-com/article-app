@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -42,11 +45,17 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
-      - name: Print Certificate & APK SHA-256
+      - name: Read Version & Print SHA-256
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
-          echo "=== APK SHA-256 (for eduapi /v1/app-config sha256) ==="
-          sha256sum "$APK"
+          VER=$(grep -oE 'versionName\s+"[^"]+"' app/build.gradle | head -n1 | cut -d'"' -f2)
+          CODE=$(grep -oE 'versionCode\s+[0-9]+' app/build.gradle | head -n1 | awk '{print $2}')
+          SHA=$(sha256sum "$APK" | awk '{print $1}')
+          echo "VERSION=$VER" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$SHA" >> "$GITHUB_ENV"
+          echo "=== Article Edu v$VER (code $CODE) ==="
+          echo "APK SHA-256: $SHA"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$APKSIGNER" ]; then
             echo "=== Signing Certificate ==="
@@ -59,6 +68,18 @@ jobs:
       - name: Cleanup Keystore
         if: always()
         run: rm -f "$GITHUB_WORKSPACE/article-edu-release.jks"
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: Article Edu v${{ env.VERSION }}
+          body: |
+            Automated signed release build (`versionCode ${{ env.VERSION_CODE }}`).
+            - Direct APK: `https://github.com/masterpro-com/article-app/releases/latest/download/Article-Edu.apk`
+            - SHA-256: `${{ env.APK_SHA256 }}`
+          files: Article-Edu.apk
+          make_latest: true
 
       - name: Upload Article-Edu.apk artifact
         uses: actions/upload-artifact@v4

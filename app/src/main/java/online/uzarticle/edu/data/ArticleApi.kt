@@ -899,7 +899,7 @@ object ArticleApi {
             onError("Sign in required.")
             return
         }
-        executor.execute {
+        exec.execute {
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL("$BASE_URL/v1/sessions").openConnection() as HttpURLConnection).apply {
@@ -912,7 +912,7 @@ object ArticleApi {
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (code !in 200..299) {
-                    mainHandler.post { onError("Failed to load devices (HTTP $code)") }
+                    main.post { onError("Failed to load devices (HTTP $code)") }
                     return@execute
                 }
                 val arr = JSONObject(body).optJSONArray("sessions")
@@ -932,9 +932,9 @@ object ArticleApi {
                         )
                     }
                 }
-                mainHandler.post { onResult(out) }
+                main.post { onResult(out) }
             } catch (e: Exception) {
-                mainHandler.post { onError(e.message ?: "Network error") }
+                main.post { onError(e.message ?: "Network error") }
             } finally {
                 conn?.disconnect()
             }
@@ -949,7 +949,7 @@ object ArticleApi {
     ) {
         val token = UserStore.getToken(context)
         if (token.isBlank()) { onError("Sign in required."); return }
-        executor.execute {
+        exec.execute {
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL("$BASE_URL/v1/sessions/$sessionId").openConnection() as HttpURLConnection).apply {
@@ -959,10 +959,10 @@ object ArticleApi {
                     readTimeout = 12_000
                 }
                 val code = conn.responseCode
-                if (code in 200..299) mainHandler.post { onSuccess() }
-                else mainHandler.post { onError("Failed to terminate (HTTP $code)") }
+                if (code in 200..299) main.post { onSuccess() }
+                else main.post { onError("Failed to terminate (HTTP $code)") }
             } catch (e: Exception) {
-                mainHandler.post { onError(e.message ?: "Network error") }
+                main.post { onError(e.message ?: "Network error") }
             } finally {
                 conn?.disconnect()
             }
@@ -976,7 +976,7 @@ object ArticleApi {
     ) {
         val token = UserStore.getToken(context)
         if (token.isBlank()) { onError("Sign in required."); return }
-        executor.execute {
+        exec.execute {
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL("$BASE_URL/v1/me").openConnection() as HttpURLConnection).apply {
@@ -986,10 +986,10 @@ object ArticleApi {
                     readTimeout = 12_000
                 }
                 val code = conn.responseCode
-                if (code in 200..299) mainHandler.post { onSuccess() }
-                else mainHandler.post { onError("Account deletion failed (HTTP $code)") }
+                if (code in 200..299) main.post { onSuccess() }
+                else main.post { onError("Account deletion failed (HTTP $code)") }
             } catch (e: Exception) {
-                mainHandler.post { onError(e.message ?: "Network error") }
+                main.post { onError(e.message ?: "Network error") }
             } finally {
                 conn?.disconnect()
             }
