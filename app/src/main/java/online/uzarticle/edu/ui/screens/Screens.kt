@@ -95,6 +95,7 @@ import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -172,7 +173,13 @@ fun HomeScreen(
     onOpenGrammar: () -> Unit = {},
     onOpenListening: () -> Unit = {},
     onOpenCards: () -> Unit = {},
-    onOpenProfile: (String) -> Unit = {}
+    onOpenProfile: (String) -> Unit = {},
+    onOpenLearnHub: () -> Unit = {},
+    onOpenGame: () -> Unit = {},
+    gameEnabled: Boolean = true,
+    announcementTitle: String = "",
+    announcementBody: String = "",
+    announcementEnabled: Boolean = false
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -199,6 +206,51 @@ fun HomeScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Article Edu", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text("Pure native Android • 24/7 API", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (announcementEnabled && (announcementTitle.isNotBlank() || announcementBody.isNotBlank())) {
+            item(key = "remote_announcement") {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (announcementTitle.isNotBlank()) {
+                            Text(announcementTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        if (announcementBody.isNotBlank()) {
+                            Text(announcementBody, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "home_learn_game_hub") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f).clickable { onOpenLearnHub() },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text("Learn Hub", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Study tools, PDF & rewards", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (gameEnabled) {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).clickable { onOpenGame() },
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1B4B))
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                            Text("Level Devil", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("Offline built-in game", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
                         }
                     }
                 }
@@ -975,7 +1027,9 @@ fun SettingsScreen(
     onOpenWheel: () -> Unit = {},
     onOpenWriting: () -> Unit = {},
     onOpenVocabulary: () -> Unit = {},
-    onOpenPdfLibrary: () -> Unit = {}
+    onOpenPdfLibrary: () -> Unit = {},
+    onOpenLearnHub: () -> Unit = {},
+    onOpenSecurityDevices: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var displayName by remember { mutableStateOf(UserStore.getDisplayName(context).ifBlank { "Article Student" }) }
@@ -1293,59 +1347,19 @@ fun SettingsScreen(
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 SettingsGroupRow(
-                    icon = Icons.Rounded.EmojiEvents,
-                    badgeColor = Color(0xFFEAB308),
-                    title = "Leaderboard",
-                    subtitle = "Top learners, XP & daily streaks",
-                    onClick = onOpenLeaderboard
-                )
-                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                SettingsGroupRow(
-                    icon = Icons.Rounded.Casino,
-                    badgeColor = Color(0xFF7C3AED),
-                    title = "Lucky Wheel",
-                    subtitle = "Daily spin for XP & rewards",
-                    onClick = onOpenWheel
-                )
-                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                SettingsGroupRow(
-                    icon = Icons.Rounded.Edit,
-                    badgeColor = Color(0xFF0284C7),
-                    title = "Writing Practice",
-                    subtitle = "IELTS Task 1 & Task 2 with word counter",
-                    onClick = onOpenWriting
-                )
-                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                SettingsGroupRow(
-                    icon = Icons.Rounded.PictureAsPdf,
-                    badgeColor = Color(0xFFDC2626),
-                    title = "PDF Library",
-                    subtitle = "Guides, grammar & speaking cue cards",
-                    onClick = onOpenPdfLibrary
-                )
-                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                SettingsGroupRow(
-                    icon = Icons.Rounded.Bookmark,
-                    badgeColor = Color(0xFFEC4899),
-                    title = "Saved Articles",
-                    subtitle = "Your bookmarked lessons & highlights",
-                    onClick = onOpenSaved
-                )
-                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                SettingsGroupRow(
                     icon = Icons.Rounded.MenuBook,
                     badgeColor = Color(0xFF059669),
-                    title = "Grammar & Listening",
-                    subtitle = "Quick jump to lessons",
-                    onClick = onOpenGrammar
+                    title = "Learn & Games Hub",
+                    subtitle = "Grammar, Listening, PDF, Rewards & Level Devil",
+                    onClick = onOpenLearnHub
                 )
-                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 SettingsGroupRow(
-                    icon = Icons.Rounded.Style,
-                    badgeColor = Color(0xFFEAB308),
-                    title = "Vocabulary & Flashcards",
-                    subtitle = "Word bank, definitions & flip cards",
-                    onClick = onOpenVocabulary
+                    icon = Icons.Rounded.Security,
+                    badgeColor = Color(0xFF0284C7),
+                    title = "Security & Devices",
+                    subtitle = "Active sessions, terminate & delete account",
+                    onClick = onOpenSecurityDevices
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 SettingsGroupRow(

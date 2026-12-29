@@ -148,6 +148,27 @@ fun ChatScreen(
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("all") }
+    var globalUsers by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var globalMessages by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var globalArticles by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var globalMedia by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+
+    LaunchedEffect(searchQuery) {
+        val q = searchQuery.trim()
+        if (q.length < 2) {
+            globalUsers = emptyList(); globalMessages = emptyList(); globalArticles = emptyList(); globalMedia = emptyList()
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.delay(250)
+        ArticleApi.globalSearch(
+            context = context,
+            query = q,
+            onResult = { u, m, a, med ->
+                globalUsers = u; globalMessages = m; globalArticles = a; globalMedia = med
+            },
+            onError = {}
+        )
+    }
 
     fun loadRooms() {
         if (token.isBlank()) return

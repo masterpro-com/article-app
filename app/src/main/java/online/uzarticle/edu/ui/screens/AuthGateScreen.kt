@@ -230,13 +230,6 @@ fun AuthGateScreen(
                         Text(if (isRegister) "Create Account" else "Sign In", fontWeight = FontWeight.Bold)
                     }
                 }
-
-                OutlinedButton(
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    onClick = { OAuthHelper.openGoogleWebFallback(context) }
-                ) {
-                    Text("Continue with Google", fontWeight = FontWeight.SemiBold)
-                }
             }
         }
 

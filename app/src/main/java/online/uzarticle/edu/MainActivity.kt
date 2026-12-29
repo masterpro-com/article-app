@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import online.uzarticle.edu.data.AppUpdateInfo
+import online.uzarticle.edu.data.RemoteAppConfig
 import online.uzarticle.edu.data.AppUpdater
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
@@ -99,7 +100,10 @@ import online.uzarticle.edu.ui.screens.AuthGateScreen
 import online.uzarticle.edu.ui.screens.ChatScreen
 import online.uzarticle.edu.ui.screens.DataStorageScreen
 import online.uzarticle.edu.ui.screens.FlashcardsScreen
+import online.uzarticle.edu.ui.screens.GameScreen
 import online.uzarticle.edu.ui.screens.GrammarScreen
+import online.uzarticle.edu.ui.screens.LearnHubScreen
+import online.uzarticle.edu.ui.screens.SecurityDevicesScreen
 import online.uzarticle.edu.ui.screens.ListeningScreen
 import online.uzarticle.edu.ui.screens.HomeScreen
 import online.uzarticle.edu.ui.screens.MediaDetailScreen
@@ -255,6 +259,10 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var showWriting by remember { mutableStateOf(false) }
     var showVocabulary by remember { mutableStateOf(false) }
     var showPdfLibrary by remember { mutableStateOf(false) }
+    var showGame by remember { mutableStateOf(false) }
+    var showLearnHub by remember { mutableStateOf(false) }
+    var showSecurityDevices by remember { mutableStateOf(false) }
+    var remoteConfig by remember { mutableStateOf(RemoteAppConfig()) }
     var updateDialog by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
     fun loadAll() {
@@ -278,7 +286,9 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
             path = "/v1/app-config",
             onResult = { json, fromCache ->
                 if (fromCache) return@fetchJson
-                val upd = ArticleApi.parseUpdate(json)
+                val cfg = ArticleApi.parseRemoteConfig(json)
+                remoteConfig = cfg
+                val upd = cfg.update
                 if (upd != null && upd.latestCode > BuildConfig.VERSION_CODE) {
                     updateDialog = upd
                 } else if (manual) {
@@ -430,6 +440,9 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     showWriting -> "writing"
                     showVocabulary -> "vocabulary"
                     showPdfLibrary -> "pdf_library"
+                    showGame -> "game"
+                    showLearnHub -> "learn_hub"
+                    showSecurityDevices -> "security_devices"
                     else -> "tabs"
                 }
                 AnimatedContent(
@@ -472,6 +485,28 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                         key == "writing" -> WritingScreen(onBack = { showWriting = false })
                         key == "vocabulary" -> VocabularyScreen(onBack = { showVocabulary = false })
                         key == "pdf_library" -> PdfLibraryScreen(onBack = { showPdfLibrary = false })
+                        key == "game" -> GameScreen(onBack = { showGame = false })
+                        key == "security_devices" -> SecurityDevicesScreen(
+                            onBack = { showSecurityDevices = false },
+                            onAccountDeleted = { showSecurityDevices = false; onSignedOut() }
+                        )
+                        key == "learn_hub" -> LearnHubScreen(
+                            gameEnabled = remoteConfig.flags.gameEnabled,
+                            pdfEnabled = remoteConfig.flags.pdfEnabled,
+                            walletEnabled = remoteConfig.flags.walletEnabled,
+                            onBack = { showLearnHub = false },
+                            onOpenGame = { showLearnHub = false; showGame = true },
+                            onOpenGrammar = { showLearnHub = false; showGrammar = true },
+                            onOpenListening = { showLearnHub = false; showListening = true },
+                            onOpenVocabulary = { showLearnHub = false; showVocabulary = true },
+                            onOpenCards = { showLearnHub = false; showCards = true },
+                            onOpenWriting = { showLearnHub = false; showWriting = true },
+                            onOpenSpeaking = { showLearnHub = false; showSpeaking = true },
+                            onOpenPdfLibrary = { showLearnHub = false; showPdfLibrary = true },
+                            onOpenSaved = { showLearnHub = false; showSaved = true },
+                            onOpenLeaderboard = { showLearnHub = false; showLeaderboard = true },
+                            onOpenWheel = { showLearnHub = false; showWheel = true }
+                        )
                         key.startsWith("profile:") && openedProfileAuthor != null ->
                             PublicProfileScreen(
                                 authorName = openedProfileAuthor!!,
@@ -502,7 +537,13 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenGrammar = { showGrammar = true },
                                     onOpenListening = { showListening = true },
                                     onOpenCards = { showCards = true },
-                                    onOpenProfile = { openedProfileAuthor = it }
+                                    onOpenProfile = { openedProfileAuthor = it },
+                                    onOpenLearnHub = { showLearnHub = true },
+                                    onOpenGame = { showGame = true },
+                                    gameEnabled = remoteConfig.flags.gameEnabled,
+                                    announcementTitle = remoteConfig.announcement.title,
+                                    announcementBody = remoteConfig.announcement.body,
+                                    announcementEnabled = remoteConfig.announcement.enabled
                                 )
                                 Tab.ARTICLES -> ArticlesScreen(
                                     articles = articles,
@@ -536,6 +577,8 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenWriting = { showWriting = true },
                                     onOpenVocabulary = { showVocabulary = true },
                                     onOpenPdfLibrary = { showPdfLibrary = true },
+                                    onOpenLearnHub = { showLearnHub = true },
+                                    onOpenSecurityDevices = { showSecurityDevices = true },
                                     biometricAvailable = biometricAvailable,
                                     onSignedOut = onSignedOut
                                 )
@@ -572,6 +615,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                             AppUpdater.downloadAndInstall(
                                 context = context,
                                 apkUrl = upd.apkUrl,
+                                expectedSha256 = upd.sha256,
                                 onProgress = { pct -> dlProgress = pct },
                                 onError = { err -> dlProgress = null; dlError = err },
                                 onReady = { dlProgress = null; updateDialog = null }

@@ -1,0 +1,2755 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Evil Devil — Winter Edition</title>
+  <style>
+    :root {
+      --bg: #0f1620;
+      --panel: #19222f;
+      --panel-2: #222e3f;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #dc2626;
+      --amber: #d97706;
+      --ok: #16a34a;
+      --purple: #7c3aed;
+      --purple-soft: #a78bfa;
+      --p2: #38bdf8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    .app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas#game {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #111824;
+      cursor: pointer;
+    }
+
+    /* Floating Top HUD */
+    .hud {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-wrap: nowrap;
+    }
+    .pill {
+      background: rgba(15, 22, 32, 0.86);
+      border: 1px solid #2e3c4f;
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .pill strong { color: var(--text); }
+    .pill.deaths strong { color: #f87171; }
+    .pill.keys strong { color: #c4b5fd; }
+    .pill.keys svg { width: 13px; height: 13px; color: #a78bfa; }
+    .pill.vs-score strong.p1 { color: #f8fafc; }
+    .pill.vs-score strong.p2 { color: #38bdf8; }
+
+    .hud-btn {
+      background: rgba(15, 22, 32, 0.86);
+      border: 1px solid #2e3c4f;
+      color: var(--text);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 30px;
+    }
+    .hud-btn:hover { background: #263345; border-color: #475569; }
+    .hud-btn svg { width: 15px; height: 15px; }
+
+    .stage-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: 2px;
+    }
+    .stage-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      background: #334155;
+    }
+    .stage-dot.done { background: #16a34a; }
+    .stage-dot.curr { background: #f8fafc; }
+
+    /* Flat Toast Banner */
+    .banner {
+      position: fixed;
+      top: max(46px, calc(env(safe-area-inset-top) + 38px));
+      left: 50%;
+      transform: translateX(-50%);
+      background: #19222f;
+      border: 1px solid #475569;
+      color: #f1f5f9;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+      z-index: 22;
+      white-space: nowrap;
+    }
+    .banner.purple { border-color: #7c3aed; color: #ddd6fe; }
+    .banner.amber { border-color: #d97706; color: #fde68a; }
+    .banner.show { opacity: 1; }
+
+    /* In-Game Overlay Corner Touch Controls (zero wasted space!) */
+    .touch-left, .touch-right {
+      position: fixed;
+      bottom: max(8px, env(safe-area-inset-bottom));
+      display: flex;
+      gap: 8px;
+      z-index: 25;
+      pointer-events: auto;
+    }
+    .touch-left { left: max(8px, env(safe-area-inset-left)); }
+    .touch-right { right: max(8px, env(safe-area-inset-right)); }
+    .touch-left.hidden, .touch-right.hidden { display: none; }
+    .tbtn {
+      width: 54px;
+      height: 50px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(226, 232, 240, 0.22);
+      background: rgba(15, 22, 32, 0.34);
+      color: rgba(248, 250, 252, 0.88);
+      font-weight: 800;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .tbtn svg { width: 22px; height: 22px; pointer-events: none; }
+    .tbtn.jump {
+      width: 78px;
+      background: rgba(248, 250, 252, 0.12);
+      border-color: rgba(248, 250, 252, 0.28);
+    }
+    .tbtn.active {
+      background: rgba(248, 250, 252, 0.28);
+      border-color: #f8fafc;
+    }
+
+    @media (hover: hover) and (pointer: fine) and (min-width: 960px) {
+      .touch-left, .touch-right { opacity: 0.22; }
+      .touch-left:hover, .touch-right:hover { opacity: 0.85; }
+    }
+
+    /* 2P Hint */
+    .vs-hint {
+      position: fixed;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 22, 32, 0.84);
+      border: 1px solid #2e3c4f;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      display: none;
+      gap: 14px;
+      z-index: 24;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .vs-hint.show { display: flex; }
+    .vs-hint span.p1 { color: #f8fafc; }
+    .vs-hint span.p2 { color: #38bdf8; }
+
+    /* Modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 13, 18, 0.84);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 50;
+    }
+    .overlay.hidden { display: none; }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+    .modal h1 { margin: 0 0 0.3rem; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .modal h2 { margin: 0; font-size: 1.15rem; }
+    .modal p { margin: 0 0 0.9rem; color: var(--muted); font-size: 0.85rem; line-height: 1.48; }
+    .row-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 7px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      background: #f8fafc;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: #e2e8f0; }
+    .btn-secondary {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 9px 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: #2d3a4b; }
+    .btn-purple {
+      width: 100%;
+      border: 1px solid #7c3aed;
+      background: #2e1065;
+      color: #ede9fe;
+      border-radius: 7px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-danger {
+      border: 1px solid #7f1d1d;
+      background: #450a0a;
+      color: #fecaca;
+      border-radius: 7px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .settings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 0.85rem 0;
+    }
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 0.75rem 0 1rem;
+    }
+    .stat-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 6px;
+      text-align: center;
+    }
+    .stat-box strong { display: block; font-size: 1.05rem; }
+    .stat-box span { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
+    .hidden { display: none !important; }
+
+    .room-code-box {
+      background: #0f1620;
+      border: 1.5px solid #475569;
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+      margin: 0.65rem 0;
+    }
+    .room-code-box strong {
+      display: block;
+      font-size: 1.85rem;
+      letter-spacing: 0.22em;
+      color: #fde68a;
+    }
+    .room-input {
+      width: 100%;
+      background: #0f1620;
+      border: 1px solid #475569;
+      border-radius: 7px;
+      color: #f8fafc;
+      padding: 9px 12px;
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .room-status {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #94a3b8;
+      text-align: center;
+      margin: 6px 0 10px;
+    }
+    .room-status.ok { color: #86efac; }
+    .room-status.err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <canvas id="game" width="960" height="540"></canvas>
+
+    <!-- Minimal Floating Top HUD -->
+    <div class="hud">
+      <div class="hud-group">
+        <a class="hud-btn" href="index.html" title="Back to Game Arena" aria-label="Arena" style="text-decoration:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
+        <button class="hud-btn" id="btn-hub" title="Door Map" aria-label="Door Map">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+          <span id="btn-hub-lbl">MAP</span>
+        </button>
+        <div class="pill" id="pill-stage">
+          <strong id="hud-door">MAP</strong>
+          <span id="hud-stage-label">20 STAGES</span>
+          <span class="stage-dots" id="hud-dots"></span>
+        </div>
+        <div class="pill deaths" id="pill-deaths">DEATHS <strong id="hud-deaths">0</strong></div>
+        <div class="pill keys" id="pill-keys">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M11 12l9-9M16 7l3 3M19 4l2 2"/></svg>
+          <strong id="hud-keys">0/10</strong>
+        </div>
+        <div class="pill vs-score hidden" id="pill-vs">
+          <strong class="p1" id="vs-p1">P1: 0</strong>
+          <span>·</span>
+          <strong class="p2" id="vs-p2">P2: 0</strong>
+          <span id="vs-round">R1/5</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="pill" id="pill-name"><strong id="hud-name">Evil Devil</strong></div>
+        <button class="hud-btn" id="btn-restart" title="Restart Stage (R)" aria-label="Restart">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+        <button class="hud-btn" id="btn-settings" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="hud-btn" id="btn-fullscreen" title="Fullscreen" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="banner" id="banner"></div>
+
+    <!-- Solo Floating Corner Touch Controls -->
+    <div class="touch-left" id="touch-left">
+      <button class="tbtn" id="t-left" aria-label="Left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <button class="tbtn" id="t-right" aria-label="Right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </div>
+    <div class="touch-right" id="touch-right">
+      <button class="tbtn jump" id="t-jump" aria-label="Jump">JUMP</button>
+    </div>
+
+    <!-- 2P Hint Bar -->
+    <div class="vs-hint" id="vs-hint">
+      <span class="p1">P1 (White): A / D + W</span>
+      <span class="p2">P2 (Blue): &larr; / &rarr; + &uarr;</span>
+      <span>Amber button = Sabotage!</span>
+    </div>
+    <!-- 2P Versus / Online Rooms Modal -->
+    <div class="overlay hidden" id="rooms-overlay">
+      <div class="modal" style="max-width:440px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <h2>2-Player Versus</h2>
+          <button class="btn-secondary" id="btn-close-rooms">Close</button>
+        </div>
+
+        <div id="rooms-choose">
+          <p>Play live on two devices with a room code, or share one keyboard.</p>
+          <div class="row-actions" style="margin-bottom:8px;">
+            <button class="btn-primary" id="btn-create-room">Create Online Room</button>
+            <button class="btn-secondary" id="btn-local-vs">Local 2P (1 Keyboard)</button>
+          </div>
+          <div style="border-top:1px solid #334155;padding-top:10px;margin-top:8px;">
+            <input class="room-input" id="input-room-code" maxlength="6" placeholder="ROOM CODE (E.G. 4821)" />
+            <button class="btn-secondary" id="btn-join-room" style="width:100%;">Join Room</button>
+          </div>
+          <div class="room-status" id="rooms-status"></div>
+        </div>
+
+        <div id="rooms-lobby" class="hidden">
+          <div class="room-code-box">
+            <span style="font-size:0.7rem;color:#94a3b8;font-weight:700;letter-spacing:0.08em;">ROOM CODE</span>
+            <strong id="lobby-code">----</strong>
+          </div>
+          <div class="room-status" id="lobby-status">Waiting for opponent (1/2)...</div>
+          <div class="row-actions" style="margin-bottom:8px;">
+            <button class="btn-secondary" id="btn-copy-code">Copy Code</button>
+            <button class="btn-secondary" id="btn-copy-link">Copy Link</button>
+          </div>
+          <button class="btn-primary" id="btn-room-ready">READY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="overlay hidden" id="settings-overlay">
+      <div class="modal">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <h2>Settings</h2>
+          <button class="btn-secondary" id="btn-close-settings">Resume</button>
+        </div>
+        <div class="settings-list">
+          <div class="settings-row">
+            <span>Sound Effects</span>
+            <button class="btn-secondary" id="btn-toggle-mute">On</button>
+          </div>
+          <div class="settings-row">
+            <span>Purple Keys Found</span>
+            <strong id="settings-keys" style="color:#c4b5fd;">0 / 10</strong>
+          </div>
+          <div class="settings-row">
+            <span>Return to Door Map</span>
+            <button class="btn-secondary" id="btn-settings-hub">Open Map</button>
+          </div>
+          <div class="settings-row">
+            <span>Reset Saved Progress</span>
+            <button class="btn-danger" id="btn-reset-save">Reset</button>
+          </div>
+        </div>
+        <button class="btn-purple hidden" id="btn-secret-reveal">Enter Double-Purple Door (True Ending)</button>
+        <p id="secret-wait-note" class="hidden" style="margin:6px 0 0;font-size:0.75rem;color:#a78bfa;text-align:center;">All 10 keys resonating... hold on.</p>
+      </div>
+    </div>
+
+    <!-- Victory / True Ending / 2P Winner Modal -->
+    <div class="overlay hidden" id="win-overlay">
+      <div class="modal" style="text-align:center;">
+        <h1 id="win-title">Door Cleared</h1>
+        <p id="win-sub">Checkpoint saved.</p>
+        <div class="stat-grid">
+          <div class="stat-box"><strong id="win-stat1">0</strong><span id="win-lbl1">Deaths</span></div>
+          <div class="stat-box"><strong id="win-stat2">00:00</strong><span id="win-lbl2">Time</span></div>
+          <div class="stat-box"><strong id="win-stat3">0/10</strong><span id="win-lbl3">Keys</span></div>
+        </div>
+        <div class="row-actions">
+          <button class="btn-primary" id="btn-win-next">Next Door</button>
+          <button class="btn-secondary" id="btn-win-hub">Door Map</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    // ==========================
+    // CONSTANTS & PHYSICS
+    // ==========================
+    // Max jump height ≈ 109.7px | Air time ≈ 0.75s | Max flat jump ≈ 195px
+    const W = 960, H = 540;
+    const PW = 26, PH = 34;
+    const MOVE_SPEED = 260;
+    const GRAVITY = 1560;
+    const JUMP_VEL = -585;
+    const COYOTE_TIME = 0.085;
+    const JUMP_BUFFER = 0.10;
+    const FIXED_DT = 1 / 120;
+        const SAVE_KEY = "evil_devil_v4_save";
+    // Replace with your deployed Cloudflare Durable Objects Worker URL (without trailing slash)
+    const ROOMS_WORKER_URL = "https://evil-devil-rooms.toshpolatovm71.workers.dev";
+
+    const PAL = {
+      skyTop: "#0e1622",
+      skyBot: "#172334",
+      hillFar: "#152130",
+      hillNear: "#1b2a3b",
+      pineDark: "#14302a",
+      pineMid: "#1d453b",
+      pineSnow: "#d8e3ee",
+      snowCap: "#e2e8f0",
+      block: "#233042",
+      blockTop: "#384b63",
+      fakeBlock: "#243144",
+      p1: "#f8fafc",
+      p2: "#38bdf8",
+      spike: "#dc2626",
+      saw: "#dc2626",
+      sawHub: "#1e293b",
+      door: "#16a34a",
+      doorInner: "#052e16",
+      doorFake: "#166534",
+      doorLock: "#334155",
+      purple: "#7c3aed",
+      purpleLight: "#a78bfa",
+      purpleDark: "#2e1065",
+      amber: "#d97706",
+      amberLight: "#fbbf24"
+    };
+
+    const LIGHT_COLORS = ["#ef4444", "#f59e0b", "#22c55e", "#38bdf8", "#a78bfa"];
+
+    // ==========================
+    // WINTER DECORATION DATA (Deterministic)
+    // ==========================
+    const SNOWFLAKES = Array.from({ length: 42 }, (_, i) => ({
+      x: (i * 173.3) % W,
+      y: (i * 97.1) % H,
+      r: 1.2 + (i % 3) * 0.9,
+      vy: 20 + (i % 5) * 9,
+      vx: -8 + (i % 7) * 3,
+      phase: i * 0.8
+    }));
+
+    const BG_TREES = [
+      { x: 58, h: 120, w: 68 },
+      { x: 148, h: 86, w: 50 },
+      { x: 268, h: 108, w: 60 },
+      { x: 405, h: 78, w: 46 },
+      { x: 540, h: 124, w: 72 },
+      { x: 678, h: 92, w: 54 },
+      { x: 788, h: 118, w: 66 },
+      { x: 896, h: 98, w: 56 }
+    ];
+
+    const GIFT_BOXES = [
+      { x: 82, y: 408, w: 18, h: 16, c: "#b91c1c", r: "#fbbf24" },
+      { x: 104, y: 412, w: 14, h: 12, c: "#1d4ed8", r: "#f8fafc" },
+      { x: 842, y: 408, w: 18, h: 16, c: "#15803d", r: "#f8fafc" },
+      { x: 864, y: 412, w: 14, h: 12, c: "#b45309", r: "#fef3c7" }
+    ];
+
+    // ==========================
+    // AUDIO
+    // ==========================
+    let audioCtx = null;
+    let muted = false;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    }
+    function tone(freq, dur, type = "square", gain = 0.055, endFreq = null) {
+      if (muted || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+        g.gain.setValueAtTime(gain, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      } catch (_) {}
+    }
+    const sfx = {
+      jump: () => tone(240, 0.085, "square", 0.04, 460),
+      die: () => tone(190, 0.16, "sawtooth", 0.065, 58),
+      trap: () => tone(310, 0.07, "triangle", 0.05, 160),
+      win: () => { tone(440, 0.09, "square", 0.05); setTimeout(() => tone(660, 0.14, "square", 0.05), 85); },
+      spring: () => tone(260, 0.14, "triangle", 0.065, 720),
+      flip: () => tone(520, 0.1, "sine", 0.05, 220),
+      key: () => {
+        tone(587, 0.09, "triangle", 0.06);
+        setTimeout(() => tone(880, 0.12, "triangle", 0.06), 75);
+        setTimeout(() => tone(1174, 0.18, "triangle", 0.06), 150);
+      },
+      sabotage: () => tone(150, 0.13, "sawtooth", 0.06, 95),
+      door: () => { tone(330, 0.08, "triangle", 0.055); setTimeout(() => tone(494, 0.12, "triangle", 0.055), 70); }
+    };
+
+    // ==========================
+    // SAVE STATE
+    // ==========================
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem("evil_devil_v3_save");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            doorsCleared: Array.isArray(parsed.doorsCleared) ? parsed.doorsCleared : [],
+            keys: Array.isArray(parsed.keys) ? parsed.keys : [],
+            deaths: typeof parsed.deaths === "number" ? parsed.deaths : 0,
+            trueEnding: !!parsed.trueEnding
+          };
+        }
+      } catch (_) {}
+      return { doorsCleared: [], keys: [], deaths: 0, trueEnding: false };
+    }
+    let save = loadSave();
+    function persistSave() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {}
+    }
+
+    // ==========================
+    // LEVEL HELPERS
+    // ==========================
+    function blk(x, y, w, h, opts = {}) {
+      return {
+        x, y, w, h,
+        kind: opts.kind || "solid",
+        delay: opts.delay ?? 0.16,
+        move: opts.move || null,
+        ox: x, oy: y,
+        timer: 0, state: "idle", vy: 0, t: 0
+      };
+    }
+    function spk(x, y, w, h, opts = {}) {
+      return {
+        x, y, w, h,
+        dir: opts.dir || "up",
+        hidden: !!opts.hidden,
+        trig: opts.trig || null,
+        drop: !!opts.drop,
+        dropSpeed: opts.dropSpeed ?? 640,
+        dropByBtn: opts.dropByBtn || null,
+        ox: x, oy: y,
+        active: !opts.hidden,
+        vy: 0, triggered: false
+      };
+    }
+    function saw(cx, cy, r, opts = {}) {
+      return {
+        cx, cy, r, ocx: cx, ocy: cy,
+        angle: 0, t: 0,
+        move: opts.move || null,
+        active: opts.active !== false,
+        onBtn: opts.onBtn || null
+      };
+    }
+    function spr(x, y, w = 44, h = 14, power = -785) {
+      return { x, y, w, h, power, anim: 0 };
+    }
+    function gravZ(x, y, w, h, gDir) {
+      return { x, y, w, h, gDir };
+    }
+    function pkey(id, x, y, opts = {}) {
+      return {
+        id, x, y, r: 12,
+        revealOnDeath: !!opts.revealOnDeath,
+        visible: !opts.revealOnDeath,
+        collected: false
+      };
+    }
+    function sbtn(id, x, y, w = 44, h = 12, target = null, label = "") {
+      return { id, x, y, w, h, target, label, pressed: false, cooldown: 0 };
+    }
+    function mkDoor(x, y, opts = {}) {
+      return {
+        x, y, w: 38, h: 52, ox: x, oy: y,
+        fake: !!opts.fake,
+        doublePurple: !!opts.doublePurple,
+        runaway: opts.runaway || null,
+        hops: 0
+      };
+    }
+    function shell(extra = []) {
+      return [
+        blk(0, 0, W, 24),
+        blk(0, 0, 24, H),
+        blk(W - 24, 0, 24, H),
+        ...extra
+      ];
+    }
+
+    // ==========================
+    // 4 DOORS x 5 STAGES = 20 CAMPAIGN STAGES + 1 SECRET + 5 VERSUS
+    // ALL 10 PURPLE KEYS MATHEMATICALLY REACHABLE!
+    // ==========================
+    function buildCampaign() {
+      const doors = [
+        // ==================== DOOR 1: THE BASICS ====================
+        {
+          id: "d1", code: "D1", name: "The Basics", mapX: 112, mapY: 372,
+          stages: [
+            // D1-1: Trust Issues (k1: left passable wall, walk straight left!)
+            {
+              name: "Trust Issues",
+              spawn: { x: 80, y: 390 },
+              blocks: shell([
+                blk(24, 430, 176, 110),
+                blk(24, 340, 22, 90, { kind: "wall_pass" }),
+                blk(260, 430, 155, 110, { kind: "crumble", delay: 0.30 }),
+                blk(475, 430, 145, 110),
+                blk(685, 430, 251, 110)
+              ]),
+              spikes: [
+                spk(526, 412, 34, 18, { dir: "up", hidden: true, trig: { x: 482, y: 320, w: 72, h: 120 } }),
+                spk(735, 412, 24, 18, { dir: "up", hidden: true, trig: { x: 695, y: 330, w: 68, h: 110 } })
+              ],
+              saws: [], springs: [], gravityZones: [],
+              keys: [pkey("k1", 40, 392)],
+              door: mkDoor(872, 378)
+            },
+            // D1-2: Ambush (k2: reveals after dying once, ledge +70 then +50!)
+            {
+              name: "Ambush",
+              spawn: { x: 68, y: 390 },
+              blocks: shell([
+                blk(24, 430, 912, 110),
+                blk(360, 360, 90, 20),
+                blk(570, 310, 90, 20)
+              ]),
+              spikes: [
+                spk(210, 412, 38, 18, { dir: "up", hidden: true, trig: { x: 165, y: 320, w: 82, h: 120 } }),
+                spk(440, 24, 48, 20, { dir: "down", hidden: true, drop: true, dropSpeed: 460, trig: { x: 410, y: 200, w: 80, h: 240 } }),
+                spk(680, 412, 54, 18, { dir: "up", hidden: true, trig: { x: 625, y: 320, w: 85, h: 120 } }),
+                spk(780, 412, 44, 18, { dir: "up", hidden: true, trig: { x: 745, y: 330, w: 68, h: 110 } })
+              ],
+              saws: [], springs: [], gravityZones: [],
+              keys: [pkey("k2", 615, 272, { revealOnDeath: true })],
+              door: mkDoor(882, 378)
+            },
+            // D1-3: Runaway
+            {
+              name: "Runaway",
+              spawn: { x: 76, y: 390 },
+              blocks: shell([
+                blk(24, 430, 912, 110),
+                blk(250, 355, 92, 20, { kind: "crumble", delay: 0.34 }),
+                blk(495, 355, 90, 20)
+              ]),
+              spikes: [
+                spk(390, 412, 48, 18, { dir: "up", hidden: true, trig: { x: 345, y: 330, w: 80, h: 110 } }),
+                spk(645, 412, 46, 18, { dir: "up", hidden: true, trig: { x: 600, y: 330, w: 80, h: 110 } }),
+                spk(815, 24, 52, 20, { dir: "down", hidden: true, drop: true, trig: { x: 790, y: 260, w: 85, h: 180 } })
+              ],
+              saws: [], springs: [], gravityZones: [], keys: [],
+              door: mkDoor(470, 378, {
+                runaway: [
+                  { triggerDist: 92, x: 730, y: 378 },
+                  { triggerDist: 86, x: 878, y: 378 }
+                ]
+              })
+            },
+            // D1-4: Guillotine (k3: ledge +80, then +75!)
+            {
+              name: "Guillotine",
+              spawn: { x: 68, y: 400 },
+              blocks: shell([
+                blk(24, 440, 912, 100),
+                blk(140, 360, 74, 18),
+                blk(40, 285, 80, 18),
+                blk(300, 150, 110, 44, { kind: "moving", move: { dx: 0, dy: 248, speed: 225 } }),
+                blk(480, 150, 110, 44, { kind: "moving", move: { dx: 0, dy: 248, speed: 255 } }),
+                blk(660, 150, 110, 44, { kind: "moving", move: { dx: 0, dy: 248, speed: 280 } })
+              ]),
+              spikes: [
+                spk(210, 422, 42, 18, { dir: "up", hidden: true, trig: { x: 175, y: 340, w: 68, h: 110 } }),
+                spk(600, 422, 34, 18, { dir: "up", hidden: false })
+              ],
+              saws: [], springs: [], gravityZones: [],
+              keys: [pkey("k3", 80, 248)],
+              door: mkDoor(878, 388)
+            },
+            // D1-5: Paper Bridge
+            {
+              name: "Paper Bridge",
+              spawn: { x: 60, y: 370 },
+              blocks: shell([
+                blk(24, 410, 110, 130),
+                blk(176, 410, 76, 20, { kind: "crumble", delay: 0.14 }),
+                blk(296, 410, 76, 20, { kind: "crumble", delay: 0.12 }),
+                blk(416, 410, 76, 20, { kind: "crumble", delay: 0.12 }),
+                blk(536, 410, 76, 20, { kind: "crumble", delay: 0.11 }),
+                blk(656, 410, 76, 20, { kind: "crumble", delay: 0.11 }),
+                blk(778, 410, 158, 130)
+              ]),
+              spikes: [
+                spk(788, 392, 34, 18, { dir: "up", hidden: true, trig: { x: 730, y: 310, w: 80, h: 110 } }),
+                spk(440, 24, 48, 20, { dir: "down", hidden: true, drop: true, trig: { x: 405, y: 200, w: 80, h: 240 } })
+              ],
+              saws: [saw(355, 290, 20, { move: { dx: 260, dy: 0, speed: 155 } })],
+              springs: [], gravityZones: [], keys: [],
+              door: mkDoor(882, 358)
+            }
+          ]
+        },
+
+        // ==================== DOOR 2: MIND GAMES ====================
+        {
+          id: "d2", code: "D2", name: "Mind Games", mapX: 274, mapY: 372,
+          stages: [
+            // D2-1: Squeeze (k4 FIXED: added helper step so jump is 75px -> 55px -> 65px!)
+            {
+              name: "Squeeze",
+              spawn: { x: 64, y: 400 },
+              blocks: shell([
+                blk(24, 440, 912, 100),
+                blk(240, 240, 520, 44),
+                blk(360, 405, 50, 35),
+                blk(560, 405, 50, 35),
+                blk(130, 365, 62, 16), // +75px from 440
+                blk(195, 300, 54, 16)  // +65px from 365, then +60px onto y=240 roof!
+              ]),
+              spikes: [
+                spk(270, 422, 52, 18, { dir: "up", hidden: false }),
+                spk(445, 422, 52, 18, { dir: "up", hidden: true, trig: { x: 410, y: 310, w: 80, h: 130 } }),
+                spk(645, 422, 52, 18, { dir: "up", hidden: false }),
+                spk(440, 284, 58, 18, { dir: "down", hidden: true, drop: true, trig: { x: 415, y: 300, w: 72, h: 140 } })
+              ],
+              saws: [saw(750, 352, 22, { move: { dx: 0, dy: 70, speed: 150 } })],
+              springs: [], gravityZones: [],
+              keys: [pkey("k4", 495, 200)],
+              door: mkDoor(882, 388)
+            },
+            // D2-2: Mirror Mind (k5 FIXED: safe clear height 70px above platform edge!)
+            {
+              name: "Mirror Mind",
+              reverse: true,
+              hint: "CONTROLS REVERSED",
+              spawn: { x: 70, y: 390 },
+              blocks: shell([
+                blk(24, 430, 196, 110),
+                blk(290, 430, 140, 110),
+                blk(505, 385, 130, 155),
+                blk(710, 430, 226, 110)
+              ]),
+              spikes: [
+                spk(330, 412, 52, 18, { dir: "up", hidden: true, trig: { x: 292, y: 310, w: 86, h: 130 } }),
+                spk(540, 367, 46, 18, { dir: "up", hidden: false }),
+                spk(760, 412, 36, 18, { dir: "up", hidden: true, trig: { x: 720, y: 310, w: 75, h: 130 } })
+              ],
+              saws: [], springs: [], gravityZones: [],
+              keys: [pkey("k5", 614, 315, { revealOnDeath: true })],
+              door: mkDoor(878, 378)
+            },
+            // D2-3: Blade Run
+            {
+              name: "Blade Run",
+              spawn: { x: 64, y: 390 },
+              blocks: shell([
+                blk(24, 430, 912, 110),
+                blk(245, 365, 92, 18),
+                blk(450, 315, 92, 18),
+                blk(655, 365, 92, 18)
+              ]),
+              spikes: [
+                spk(365, 412, 62, 18, { dir: "up", hidden: false }),
+                spk(560, 412, 62, 18, { dir: "up", hidden: false })
+              ],
+              saws: [
+                saw(190, 396, 22, { move: { dx: 185, dy: 0, speed: 205 } }),
+                saw(500, 240, 24, { move: { dx: 0, dy: 145, speed: 195 } }),
+                saw(760, 396, 22, { move: { dx: -160, dy: 0, speed: 225 } })
+              ],
+              springs: [], gravityZones: [], keys: [],
+              door: mkDoor(882, 378)
+            },
+            // D2-4: Three Doors (k6: right passable wall, easy!)
+            {
+              name: "Three Doors",
+              spawn: { x: 72, y: 390 },
+              blocks: shell([
+                blk(24, 430, 912, 110),
+                blk(340, 355, 110, 20),
+                blk(580, 310, 110, 20),
+                blk(795, 250, 141, 20),
+                blk(914, 170, 22, 80, { kind: "wall_pass" })
+              ]),
+              spikes: [
+                spk(275, 412, 34, 18, { dir: "up", hidden: true, trig: { x: 240, y: 320, w: 72, h: 120 } }),
+                spk(620, 292, 34, 18, { dir: "up", hidden: true, trig: { x: 580, y: 210, w: 72, h: 110 } })
+              ],
+              saws: [saw(470, 240, 20, { move: { dx: 0, dy: 120, speed: 145 } })],
+              springs: [], gravityZones: [],
+              keys: [pkey("k6", 895, 212)],
+              fakeDoors: [
+                mkDoor(375, 303, { fake: true }),
+                mkDoor(878, 378, { fake: true })
+              ],
+              door: mkDoor(842, 198)
+            },
+            // D2-5: Invert
+            {
+              name: "Invert",
+              hint: "GRAVITY ZONE",
+              spawn: { x: 64, y: 390 },
+              blocks: shell([
+                blk(24, 430, 260, 110),
+                blk(676, 430, 260, 110),
+                blk(284, 430, 392, 110, { kind: "fake" }),
+                blk(280, 24, 400, 30)
+              ]),
+              spikes: [
+                spk(370, 54, 52, 18, { dir: "down", hidden: false }),
+                spk(540, 54, 48, 18, { dir: "down", hidden: true, trig: { x: 495, y: 24, w: 80, h: 140 } }),
+                spk(735, 412, 42, 18, { dir: "up", hidden: true, trig: { x: 690, y: 310, w: 78, h: 130 } })
+              ],
+              saws: [], springs: [],
+              gravityZones: [
+                gravZ(265, 24, 155, 430, -1),
+                gravZ(615, 24, 145, 430, 1)
+              ],
+              keys: [],
+              door: mkDoor(882, 378)
+            }
+          ]
+        },
+
+        // ==================== DOOR 3: DEVIL'S WORKSHOP ====================
+        {
+          id: "d3", code: "D3", name: "Devil's Workshop", mapX: 436, mapY: 372,
+          stages: [
+            // D3-1: Bounce Hell (k7 FIXED: lowered from y=185 to y=275, easily reachable via spring!)
+            {
+              name: "Bounce Hell",
+              spawn: { x: 60, y: 400 },
+              blocks: shell([
+                blk(24, 440, 185, 100),
+                blk(290, 440, 110, 100),
+                blk(490, 355, 95, 185),
+                blk(685, 440, 251, 100),
+                blk(68, 275, 86, 18) // spring at 148,426 launches to y=233 -> EASY landing on 275!
+              ]),
+              spikes: [
+                spk(318, 422, 54, 18, { dir: "up", hidden: true, trig: { x: 280, y: 300, w: 80, h: 140 } }),
+                spk(522, 24, 52, 20, { dir: "down", hidden: false }),
+                spk(740, 422, 44, 18, { dir: "up", hidden: true, trig: { x: 700, y: 320, w: 78, h: 120 } })
+              ],
+              saws: [saw(635, 310, 22, { move: { dx: 0, dy: 115, speed: 170 } })],
+              springs: [
+                spr(148, 426, 46, 14, -775),
+                spr(516, 341, 46, 14, -755)
+              ],
+              gravityZones: [],
+              keys: [pkey("k7", 111, 238)],
+              door: mkDoor(878, 388)
+            },
+            // D3-2: Fake Floor (k8: reveals on death, right above solid ledge)
+            {
+              name: "Fake Floor",
+              spawn: { x: 64, y: 390 },
+              blocks: shell([
+                blk(24, 430, 130, 110),
+                blk(195, 430, 90, 110, { kind: "fake" }),
+                blk(195, 340, 90, 18, { kind: "crumble", delay: 0.16 }),
+                blk(360, 430, 110, 110, { kind: "crumble", delay: 0.13 }),
+                blk(530, 430, 90, 110, { kind: "fake" }),
+                blk(530, 320, 90, 18),
+                blk(700, 430, 236, 110)
+              ]),
+              spikes: [
+                spk(400, 412, 34, 18, { dir: "up", hidden: true, trig: { x: 365, y: 320, w: 70, h: 110 } }),
+                spk(760, 412, 48, 18, { dir: "up", hidden: true, trig: { x: 720, y: 320, w: 80, h: 110 } })
+              ],
+              saws: [saw(655, 290, 20, { move: { dx: 0, dy: 120, speed: 165 } })],
+              springs: [], gravityZones: [],
+              keys: [pkey("k8", 574, 278, { revealOnDeath: true })],
+              door: mkDoor(882, 378)
+            },
+            // D3-3: Twin Traps
+            {
+              name: "Twin Traps",
+              reverse: true,
+              hint: "REVERSED + BLADES",
+              spawn: { x: 66, y: 390 },
+              blocks: shell([
+                blk(24, 430, 912, 110),
+                blk(265, 350, 95, 18, { kind: "crumble", delay: 0.2 }),
+                blk(465, 300, 100, 18),
+                blk(680, 350, 95, 18)
+              ]),
+              spikes: [
+                spk(290, 412, 72, 18, { dir: "up", hidden: false }),
+                spk(495, 412, 72, 18, { dir: "up", hidden: false }),
+                spk(710, 412, 62, 18, { dir: "up", hidden: false })
+              ],
+              saws: [
+                saw(395, 220, 22, { move: { dx: 0, dy: 165, speed: 175 } }),
+                saw(625, 220, 22, { move: { dx: 0, dy: 165, speed: 195 } })
+              ],
+              springs: [], gravityZones: [], keys: [],
+              door: mkDoor(882, 378)
+            },
+            // D3-4: Low Ceiling (k9 FIXED: added stepping ledge so jump is 75px -> 75px -> 80px!)
+            {
+              name: "Low Ceiling",
+              spawn: { x: 60, y: 400 },
+              blocks: shell([
+                blk(24, 440, 912, 100),
+                blk(185, 210, 620, 120),
+                blk(330, 408, 42, 32),
+                blk(520, 408, 42, 32),
+                blk(710, 408, 42, 32),
+                blk(110, 365, 58, 16), // +75px from 440
+                blk(120, 290, 56, 16)  // +75px from 365, then +80px onto roof y=210!
+              ]),
+              spikes: [
+                spk(235, 422, 46, 18, { dir: "up", hidden: false }),
+                spk(410, 422, 46, 18, { dir: "up", hidden: true, trig: { x: 380, y: 330, w: 72, h: 110 } }),
+                spk(610, 422, 46, 18, { dir: "up", hidden: false }),
+                spk(460, 330, 46, 18, { dir: "down", hidden: true, drop: true, trig: { x: 435, y: 330, w: 70, h: 110 } })
+              ],
+              saws: [saw(270, 370, 18, { move: { dx: 410, dy: 0, speed: 210 } })],
+              springs: [], gravityZones: [],
+              keys: [pkey("k9", 500, 174)],
+              door: mkDoor(882, 388)
+            },
+            // D3-5: Final Devil (k10 FIXED: lowered to y=282 -> 60px above ledge!)
+            {
+              name: "Final Devil",
+              hint: "EVERYTHING AT ONCE",
+              spawn: { x: 56, y: 390 },
+              blocks: shell([
+                blk(24, 430, 118, 110),
+                blk(182, 430, 74, 20, { kind: "crumble", delay: 0.14 }),
+                blk(296, 430, 110, 110),
+                blk(462, 382, 82, 18, { kind: "crumble", delay: 0.14 }),
+                blk(588, 342, 86, 18),
+                blk(720, 430, 216, 110)
+              ]),
+              spikes: [
+                spk(325, 412, 54, 18, { dir: "up", hidden: true, trig: { x: 290, y: 310, w: 78, h: 120 } }),
+                spk(612, 24, 52, 20, { dir: "down", hidden: true, drop: true, trig: { x: 585, y: 120, w: 78, h: 250 } }),
+                spk(768, 412, 36, 18, { dir: "up", hidden: true, trig: { x: 730, y: 310, w: 72, h: 120 } })
+              ],
+              saws: [
+                saw(430, 260, 20, { move: { dx: 0, dy: 145, speed: 185 } }),
+                saw(700, 210, 20, { move: { dx: 0, dy: 175, speed: 205 } })
+              ],
+              springs: [spr(102, 416, 36, 14, -715)],
+              gravityZones: [],
+              keys: [pkey("k10", 630, 282, { revealOnDeath: true })],
+              door: mkDoor(640, 290, {
+                runaway: [{ triggerDist: 78, x: 882, y: 378 }]
+              })
+            }
+          ]
+        },
+
+        // ==================== DOOR 4: WINTER'S WRATH (Stages 16-20!) ====================
+        {
+          id: "d4", code: "D4", name: "Winter's Wrath", mapX: 598, mapY: 372,
+          stages: [
+            // D4-1: Frostbite
+            {
+              name: "Frostbite",
+              hint: "WATCH FOR FALLING ICICLES",
+              spawn: { x: 64, y: 400 },
+              blocks: shell([
+                blk(24, 440, 912, 100),
+                blk(230, 365, 92, 18, { kind: "crumble", delay: 0.2 }),
+                blk(455, 320, 104, 18),
+                blk(690, 365, 92, 18, { kind: "crumble", delay: 0.2 })
+              ]),
+              spikes: [
+                spk(290, 24, 52, 20, { dir: "down", hidden: true, drop: true, trig: { x: 265, y: 120, w: 72, h: 320 } }),
+                spk(480, 24, 52, 20, { dir: "down", hidden: true, drop: true, trig: { x: 455, y: 120, w: 76, h: 320 } }),
+                spk(620, 422, 54, 18, { dir: "up", hidden: false }),
+                spk(760, 422, 42, 18, { dir: "up", hidden: true, trig: { x: 725, y: 330, w: 74, h: 110 } })
+              ],
+              saws: [saw(390, 385, 20, { move: { dx: 0, dy: -115, speed: 175 } })],
+              springs: [], gravityZones: [], keys: [],
+              door: mkDoor(882, 388)
+            },
+            // D4-2: Snowfall
+            {
+              name: "Snowfall",
+              spawn: { x: 62, y: 380 },
+              blocks: shell([
+                blk(24, 420, 118, 120),
+                blk(188, 385, 76, 18, { kind: "crumble", delay: 0.14 }),
+                blk(312, 345, 76, 18, { kind: "crumble", delay: 0.14 }),
+                blk(436, 305, 86, 18),
+                blk(576, 355, 76, 18, { kind: "crumble", delay: 0.13 }),
+                blk(702, 420, 234, 120)
+              ]),
+              spikes: [
+                spk(460, 287, 36, 18, { dir: "up", hidden: true, trig: { x: 428, y: 210, w: 68, h: 110 } }),
+                spk(772, 24, 56, 20, { dir: "down", hidden: true, drop: true, trig: { x: 745, y: 120, w: 80, h: 300 } })
+              ],
+              saws: [saw(668, 220, 22, { move: { dx: 0, dy: 165, speed: 190 } })],
+              springs: [], gravityZones: [], keys: [],
+              door: mkDoor(748, 368, { runaway: [{ triggerDist: 76, x: 882, y: 368 }] })
+            },
+            // D4-3: Candy Cane
+            {
+              name: "Candy Cane",
+              spawn: { x: 58, y: 400 },
+              blocks: shell([
+                blk(24, 440, 165, 100),
+                blk(270, 360, 108, 180),
+                blk(470, 290, 108, 250),
+                blk(670, 440, 266, 100)
+              ]),
+              spikes: [
+                spk(306, 24, 54, 20, { dir: "down", hidden: false }),
+                spk(504, 24, 54, 20, { dir: "down", hidden: true, drop: true, trig: { x: 478, y: 80, w: 84, h: 240 } }),
+                spk(738, 422, 46, 18, { dir: "up", hidden: true, trig: { x: 700, y: 320, w: 78, h: 120 } })
+              ],
+              saws: [
+                saw(420, 240, 20, { move: { dx: 0, dy: 160, speed: 195 } }),
+                saw(622, 230, 20, { move: { dx: 0, dy: 175, speed: 215 } })
+              ],
+              springs: [
+                spr(134, 426, 44, 14, -770),
+                spr(326, 346, 44, 14, -745)
+              ],
+              gravityZones: [], keys: [],
+              door: mkDoor(882, 388)
+            },
+            // D4-4: North Pole
+            {
+              name: "North Pole",
+              hint: "GRAVITY + FAKE DOOR",
+              spawn: { x: 64, y: 390 },
+              blocks: shell([
+                blk(24, 430, 240, 110),
+                blk(264, 430, 406, 110, { kind: "fake" }),
+                blk(670, 430, 266, 110),
+                blk(260, 24, 415, 30)
+              ]),
+              spikes: [
+                spk(350, 54, 52, 18, { dir: "down", hidden: false }),
+                spk(535, 54, 48, 18, { dir: "down", hidden: true, trig: { x: 495, y: 24, w: 76, h: 150 } }),
+                spk(775, 412, 42, 18, { dir: "up", hidden: true, trig: { x: 735, y: 310, w: 76, h: 130 } })
+              ],
+              saws: [saw(465, 110, 20, { move: { dx: 0, dy: 140, speed: 165 } })],
+              springs: [],
+              gravityZones: [
+                gravZ(250, 24, 150, 430, -1),
+                gravZ(610, 24, 145, 430, 1)
+              ],
+              keys: [],
+              fakeDoors: [mkDoor(878, 378, { fake: true })],
+              door: mkDoor(720, 378)
+            },
+            // D4-5: Santa's Revenge (Stage 20!)
+            {
+              name: "Santa's Revenge",
+              reverse: true,
+              hint: "STAGE 20 — REVERSED FINALE",
+              spawn: { x: 56, y: 390 },
+              blocks: shell([
+                blk(24, 430, 128, 110),
+                blk(198, 430, 74, 20, { kind: "crumble", delay: 0.14 }),
+                blk(318, 385, 86, 18),
+                blk(462, 340, 82, 18, { kind: "crumble", delay: 0.13 }),
+                blk(604, 385, 86, 18),
+                blk(744, 430, 192, 110)
+              ]),
+              spikes: [
+                spk(342, 367, 36, 18, { dir: "up", hidden: true, trig: { x: 306, y: 280, w: 72, h: 120 } }),
+                spk(625, 24, 52, 20, { dir: "down", hidden: true, drop: true, trig: { x: 598, y: 120, w: 78, h: 280 } }),
+                spk(790, 412, 36, 18, { dir: "up", hidden: true, trig: { x: 750, y: 310, w: 72, h: 120 } })
+              ],
+              saws: [
+                saw(428, 220, 20, { move: { dx: 0, dy: 165, speed: 195 } }),
+                saw(718, 220, 20, { move: { dx: 0, dy: 185, speed: 215 } })
+              ],
+              springs: [spr(108, 416, 36, 14, -715)],
+              gravityZones: [], keys: [],
+              door: mkDoor(640, 333, { runaway: [{ triggerDist: 78, x: 882, y: 378 }] })
+            }
+          ]
+        }
+      ];
+
+      // Secret True Ending Stage
+      const secretStage = {
+        name: "True Devil",
+        secret: true,
+        hint: "SECRET ENDING — 10/10 KEYS",
+        spawn: { x: 64, y: 400 },
+        blocks: shell([
+          blk(24, 440, 126, 100),
+          blk(194, 440, 74, 20, { kind: "crumble", delay: 0.13 }),
+          blk(312, 385, 84, 18, { kind: "crumble", delay: 0.13 }),
+          blk(448, 330, 110, 18),
+          blk(612, 385, 84, 18, { kind: "crumble", delay: 0.13 }),
+          blk(748, 440, 188, 100),
+          blk(440, 24, 140, 24)
+        ]),
+        spikes: [
+          spk(480, 312, 44, 18, { dir: "up", hidden: true, trig: { x: 446, y: 230, w: 72, h: 110 } }),
+          spk(776, 422, 42, 18, { dir: "up", hidden: true, trig: { x: 740, y: 320, w: 76, h: 120 } }),
+          spk(335, 24, 54, 20, { dir: "down", hidden: true, drop: true, trig: { x: 300, y: 120, w: 80, h: 300 } })
+        ],
+        saws: [
+          saw(275, 240, 22, { move: { dx: 0, dy: 165, speed: 205 } }),
+          saw(715, 210, 22, { move: { dx: 0, dy: 185, speed: 225 } })
+        ],
+        springs: [spr(108, 426, 38, 14, -745)],
+        gravityZones: [], keys: [],
+        door: mkDoor(876, 388, { doublePurple: true })
+      };
+
+      // 5 Dedicated Local 2-Player Versus Stages
+      const versusStages = [
+        {
+          name: "Race & Drop",
+          spawn: { x: 64, y: 400 }, spawn2: { x: 102, y: 400 },
+          blocks: shell([blk(24, 440, 912, 100), blk(265, 365, 110, 18), blk(520, 320, 110, 18)]),
+          spikes: [
+            spk(420, 422, 52, 18, { dir: "up", hidden: false }),
+            spk(695, 24, 62, 20, { dir: "down", hidden: true, drop: true, dropByBtn: "b1" }),
+            spk(785, 24, 62, 20, { dir: "down", hidden: true, drop: true, dropByBtn: "b2" })
+          ],
+          saws: [saw(575, 396, 20, { move: { dx: 120, dy: 0, speed: 175 } })],
+          springs: [], gravityZones: [],
+          buttons: [sbtn("b1", 295, 353, 44, 12, "b1", "DROP"), sbtn("b2", 550, 308, 44, 12, "b2", "DROP")],
+          door: mkDoor(882, 388)
+        },
+        {
+          name: "Crumble Dash",
+          spawn: { x: 58, y: 380 }, spawn2: { x: 92, y: 380 },
+          blocks: shell([
+            blk(24, 420, 140, 120),
+            blk(210, 420, 92, 20, { kind: "crumble", delay: 0.22 }),
+            blk(350, 420, 92, 20, { kind: "crumble", delay: 0.22 }),
+            blk(490, 420, 92, 20, { kind: "crumble", delay: 0.22 }),
+            blk(630, 420, 92, 20, { kind: "crumble", delay: 0.22 }),
+            blk(770, 420, 166, 120)
+          ]),
+          spikes: [spk(805, 24, 58, 20, { dir: "down", hidden: true, drop: true, dropByBtn: "vb1" })],
+          saws: [saw(320, 290, 22, { move: { dx: 340, dy: 0, speed: 190 }, active: false, onBtn: "vb1" })],
+          springs: [], gravityZones: [],
+          buttons: [sbtn("vb1", 514, 408, 44, 12, "vb1", "SAW")],
+          door: mkDoor(882, 368)
+        },
+        {
+          name: "Saw Gauntlet",
+          spawn: { x: 64, y: 400 }, spawn2: { x: 102, y: 400 },
+          blocks: shell([blk(24, 440, 912, 100), blk(250, 355, 86, 18), blk(470, 315, 86, 18), blk(690, 355, 86, 18)]),
+          spikes: [
+            spk(350, 422, 68, 18, { dir: "up", hidden: false }),
+            spk(580, 422, 68, 18, { dir: "up", hidden: false }),
+            spk(815, 24, 62, 20, { dir: "down", hidden: true, drop: true, dropByBtn: "sb1" })
+          ],
+          saws: [saw(400, 240, 22, { move: { dx: 0, dy: 140, speed: 190 } }), saw(630, 240, 22, { move: { dx: 0, dy: 140, speed: 215 } })],
+          springs: [], gravityZones: [],
+          buttons: [sbtn("sb1", 492, 303, 44, 12, "sb1", "DROP")],
+          door: mkDoor(882, 388)
+        },
+        {
+          name: "Spring Duel",
+          spawn: { x: 60, y: 400 }, spawn2: { x: 96, y: 400 },
+          blocks: shell([blk(24, 440, 200, 100), blk(310, 360, 120, 180), blk(515, 310, 120, 230), blk(720, 440, 216, 100)]),
+          spikes: [spk(760, 24, 70, 20, { dir: "down", hidden: true, drop: true, dropByBtn: "spb1" })],
+          saws: [saw(670, 270, 22, { move: { dx: 0, dy: 140, speed: 180 }, active: false, onBtn: "spb1" })],
+          springs: [spr(165, 426, 46, 14, -760), spr(378, 346, 46, 14, -740)],
+          gravityZones: [],
+          buttons: [sbtn("spb1", 554, 298, 44, 12, "spb1", "TRAP")],
+          door: mkDoor(882, 388)
+        },
+        {
+          name: "Sudden Death",
+          reverse: true,
+          hint: "REVERSED RACE",
+          spawn: { x: 64, y: 390 }, spawn2: { x: 100, y: 390 },
+          blocks: shell([blk(24, 430, 912, 110), blk(280, 350, 110, 18), blk(540, 350, 110, 18)]),
+          spikes: [
+            spk(430, 412, 62, 18, { dir: "up", hidden: false }),
+            spk(730, 24, 62, 20, { dir: "down", hidden: true, drop: true, dropByBtn: "sdb1" })
+          ],
+          saws: [saw(330, 260, 20, { move: { dx: 340, dy: 0, speed: 210 } })],
+          springs: [], gravityZones: [],
+          buttons: [sbtn("sdb1", 312, 338, 44, 12, "sdb1", "DROP")],
+          door: mkDoor(882, 378)
+        }
+      ];
+
+      return { doors, secretStage, versusStages };
+    }
+
+    const CAMPAIGN = buildCampaign();
+
+    // Door Map Hitboxes (Interactive Overworld!)
+    const MAP_SECRET_NODE = { x: 752, y: 372, w: 68, h: 68, label: "???", sub: "SECRET" };
+    const MAP_VS_NODE = { x: 846, y: 372, w: 66, h: 68, label: "2P", sub: "VERSUS" };
+
+    // ==========================
+    // RUNTIME STATE
+    // ==========================
+    let mode = "map"; // map | campaign | secret | versus
+    let doorIdx = 0;
+    let stageInDoor = 0;
+    let vsRound = 0;
+    let vsScore = [0, 0];
+    let stageDeaths = 0;
+    let runDeaths = 0;
+    let runStart = 0;
+    let level = null;
+    let particles = [];
+    let bannerTimer = 0;
+    let secretRevealTimer = null;
+    let transitionTimer = 0;
+    let mapTime = 0;
+    let hoverMapIdx = -1; // 0..3 doors, 4 secret, 5 vs
+    // Online room state
+    let onlineMode = false;
+    let roomWs = null;
+    let roomCode = "";
+    let myRole = "p1"; // "p1" | "p2"
+    let myReady = false;
+    let oppTarget = { x: 100, y: 400, facing: 1, gDir: 1, dead: false };
+    let netSendTimer = 0;
+    let pingTimer = null;
+
+    function createPlayer(x, y, color, label) {
+      return {
+        x, y, vx: 0, vy: 0,
+        grounded: false, coyote: 0, jumpBuf: 0,
+        facing: 1, gDir: 1, dead: false, respawnTimer: 0,
+        color, label, _prevJump: false
+      };
+    }
+    let p1 = createPlayer(112, 390, PAL.p1, "P1");
+    let p2 = createPlayer(144, 390, PAL.p2, "P2");
+
+    // Input maps
+    const keysDown = new Set();
+    const touchState = { left: false, right: false, jump: false };
+
+    function getP1Input() {
+      if (mode === "versus" && !onlineMode) {
+        return { left: keysDown.has("KeyA"), right: keysDown.has("KeyD"), jump: keysDown.has("KeyW") };
+      }
+      return {
+        left: keysDown.has("ArrowLeft") || keysDown.has("KeyA") || touchState.left,
+        right: keysDown.has("ArrowRight") || keysDown.has("KeyD") || touchState.right,
+        jump: keysDown.has("ArrowUp") || keysDown.has("KeyW") || keysDown.has("Space") || touchState.jump
+      };
+    }
+    function getP2Input() {
+      return { left: keysDown.has("ArrowLeft"), right: keysDown.has("ArrowRight"), jump: keysDown.has("ArrowUp") };
+    }
+
+    // ==========================
+    // UI ELEMENTS
+    // ==========================
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const bannerEl = document.getElementById("banner");
+    const settingsOverlay = document.getElementById("settings-overlay");
+    const winOverlay = document.getElementById("win-overlay");
+    const touchLeft = document.getElementById("touch-left");
+    const touchRight = document.getElementById("touch-right");
+    const vsHint = document.getElementById("vs-hint");
+
+    function showBanner(text, kind = "", dur = 1.65) {
+      bannerEl.textContent = text;
+      bannerEl.className = "banner show" + (kind ? " " + kind : "");
+      bannerTimer = dur;
+    }
+
+    function updateHUD() {
+      document.getElementById("hud-keys").textContent = `${save.keys.length}/10`;
+      document.getElementById("settings-keys").textContent = `${save.keys.length} / 10`;
+      document.getElementById("hud-deaths").textContent = (mode === "campaign" || mode === "secret") ? runDeaths : save.deaths;
+
+      const pillStage = document.getElementById("pill-stage");
+      const pillKeys = document.getElementById("pill-keys");
+      const pillDeaths = document.getElementById("pill-deaths");
+      const pillVs = document.getElementById("pill-vs");
+      const btnRestart = document.getElementById("btn-restart");
+
+      if (mode === "versus") {
+        pillStage.classList.add("hidden");
+        pillKeys.classList.add("hidden");
+        pillDeaths.classList.add("hidden");
+        pillVs.classList.remove("hidden");
+        btnRestart.classList.remove("hidden");
+        document.getElementById("vs-p1").textContent = `P1: ${vsScore[0]}`;
+        document.getElementById("vs-p2").textContent = `P2: ${vsScore[1]}`;
+        document.getElementById("vs-round").textContent = `R${vsRound + 1}/5`;
+        document.getElementById("hud-name").textContent = level ? level.name : "Versus";
+        if (onlineMode) {
+          touchLeft.classList.remove("hidden");
+          touchRight.classList.remove("hidden");
+          vsHint.classList.remove("show");
+        } else {
+          touchLeft.classList.add("hidden");
+          touchRight.classList.add("hidden");
+          vsHint.classList.add("show");
+        }
+      } else if (mode === "map") {
+        pillStage.classList.remove("hidden");
+        pillKeys.classList.remove("hidden");
+        pillDeaths.classList.remove("hidden");
+        pillVs.classList.add("hidden");
+        btnRestart.classList.add("hidden");
+        vsHint.classList.remove("show");
+        touchLeft.classList.remove("hidden");
+        touchRight.classList.remove("hidden");
+        document.getElementById("hud-door").textContent = "MAP";
+        document.getElementById("hud-stage-label").textContent = `${save.doorsCleared.length * 5}/20`;
+        document.getElementById("hud-dots").innerHTML = "";
+        document.getElementById("hud-name").textContent = "Select a Door";
+      } else {
+        pillStage.classList.remove("hidden");
+        pillKeys.classList.remove("hidden");
+        pillDeaths.classList.remove("hidden");
+        pillVs.classList.add("hidden");
+        btnRestart.classList.remove("hidden");
+        vsHint.classList.remove("show");
+        touchLeft.classList.remove("hidden");
+        touchRight.classList.remove("hidden");
+        if (mode === "secret") {
+          document.getElementById("hud-door").textContent = "???";
+          document.getElementById("hud-stage-label").textContent = "SECRET";
+          document.getElementById("hud-dots").innerHTML = "";
+        } else {
+          const d = CAMPAIGN.doors[doorIdx];
+          document.getElementById("hud-door").textContent = d.code;
+          document.getElementById("hud-stage-label").textContent = `${stageInDoor + 1}/5`;
+          const dots = [];
+          for (let i = 0; i < 5; i++) {
+            const cls = i < stageInDoor ? "done" : i === stageInDoor ? "curr" : "";
+            dots.push(`<span class="stage-dot ${cls}"></span>`);
+          }
+          document.getElementById("hud-dots").innerHTML = dots.join("");
+        }
+        document.getElementById("hud-name").textContent = level ? level.name : "Evil Devil";
+      }
+    }
+
+    // ==========================
+    // MAP / STAGE LOADING
+    // ==========================
+    function disconnectRoom() {
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      if (roomWs) { try { roomWs.close(); } catch (_) {} roomWs = null; }
+      onlineMode = false;
+      roomCode = "";
+      myReady = false;
+    }
+    function openMap() {
+      disconnectRoom();
+      mode = "map";
+      level = null;
+      particles = [];
+      p1 = createPlayer(112, 396, PAL.p1, "P1");
+      settingsOverlay.classList.add("hidden");
+      winOverlay.classList.add("hidden");
+      if (secretRevealTimer) { clearTimeout(secretRevealTimer); secretRevealTimer = null; }
+      updateHUD();
+    }
+
+    function isDoorUnlocked(idx) {
+      return idx === 0 || save.doorsCleared.includes(CAMPAIGN.doors[idx - 1].id);
+    }
+
+    function cloneStage(src, keepDeathState = false) {
+      return {
+        name: src.name,
+        reverse: !!src.reverse,
+        secret: !!src.secret,
+        hint: src.hint || "",
+        spawn: { ...src.spawn },
+        spawn2: src.spawn2 ? { ...src.spawn2 } : { x: src.spawn.x + 34, y: src.spawn.y },
+        blocks: src.blocks.map(b => ({
+          ...b,
+          move: b.move ? { ...b.move } : null,
+          ox: b.x, oy: b.y, timer: 0, state: "idle", vy: 0, t: 0
+        })),
+        spikes: src.spikes.map(s => ({
+          ...s,
+          trig: s.trig ? { ...s.trig } : null,
+          ox: s.x, oy: s.y, active: !s.hidden, vy: 0, triggered: false
+        })),
+        saws: src.saws.map(s => ({
+          ...s,
+          move: s.move ? { ...s.move } : null,
+          ocx: s.cx, ocy: s.cy, angle: 0, t: 0,
+          active: s.onBtn ? false : (s.active !== false)
+        })),
+        springs: (src.springs || []).map(sp => ({ ...sp, anim: 0 })),
+        gravityZones: (src.gravityZones || []).map(g => ({ ...g })),
+        buttons: (src.buttons || []).map(bt => ({ ...bt, pressed: false, cooldown: 0 })),
+        keys: (src.keys || []).map(k => ({
+          ...k,
+          collected: save.keys.includes(k.id),
+          visible: save.keys.includes(k.id) ? false : (!k.revealOnDeath || (keepDeathState && stageDeaths > 0))
+        })),
+        fakeDoors: (src.fakeDoors || []).map(d => ({ ...d })),
+        door: { ...src.door, ox: src.door.x, oy: src.door.y, hops: 0, runaway: src.door.runaway ? src.door.runaway.map(r => ({ ...r })) : null }
+      };
+    }
+
+    function loadCurrentStage(resetDeaths = false) {
+      if (resetDeaths) stageDeaths = 0;
+      let src;
+      if (mode === "campaign") src = CAMPAIGN.doors[doorIdx].stages[stageInDoor];
+      else if (mode === "secret") src = CAMPAIGN.secretStage;
+      else if (mode === "versus") src = CAMPAIGN.versusStages[vsRound];
+      else return;
+
+      level = cloneStage(src, !resetDeaths);
+      particles = [];
+      transitionTimer = 0;
+      p1 = createPlayer(level.spawn.x, level.spawn.y, PAL.p1, "P1");
+      p2 = createPlayer(level.spawn2.x, level.spawn2.y, PAL.p2, "P2");
+      updateHUD();
+      if (level.hint) showBanner(level.hint, level.secret ? "purple" : "", 1.7);
+      else if (resetDeaths && mode === "campaign") {
+        const hasDeathKey = (src.keys || []).some(k => k.revealOnDeath && !save.keys.includes(k.id));
+        if (hasDeathKey) showBanner("Something feels hidden here...", "purple", 1.5);
+      }
+    }
+
+    function startDoor(idx) {
+      if (!isDoorUnlocked(idx)) {
+        sfx.trap();
+        showBanner("Clear the previous door first!", "", 1.4);
+        return;
+      }
+      sfx.door();
+      mode = "campaign";
+      doorIdx = idx;
+      stageInDoor = 0;
+      runDeaths = 0;
+      runStart = performance.now();
+      winOverlay.classList.add("hidden");
+      settingsOverlay.classList.add("hidden");
+      loadCurrentStage(true);
+    }
+
+    function startSecret() {
+      if (save.keys.length < 10) {
+        sfx.trap();
+        showBanner(`Need 10 purple keys (${save.keys.length}/10)`, "purple", 1.5);
+        return;
+      }
+      sfx.key();
+      mode = "secret";
+      runDeaths = 0;
+      runStart = performance.now();
+      winOverlay.classList.add("hidden");
+      settingsOverlay.classList.add("hidden");
+      loadCurrentStage(true);
+    }
+
+    function startVersus() {
+      sfx.door();
+      mode = "versus";
+      vsRound = 0;
+      vsScore = [0, 0];
+      winOverlay.classList.add("hidden");
+      settingsOverlay.classList.add("hidden");
+      loadCurrentStage(true);
+      showBanner("FIRST TO 3 WINS!", "amber", 1.8);
+    }
+
+    function openSettings() {
+      settingsOverlay.classList.remove("hidden");
+      document.getElementById("settings-keys").textContent = `${save.keys.length} / 10`;
+      const revealBtn = document.getElementById("btn-secret-reveal");
+      const waitNote = document.getElementById("secret-wait-note");
+      revealBtn.classList.add("hidden");
+      waitNote.classList.add("hidden");
+      if (secretRevealTimer) clearTimeout(secretRevealTimer);
+      if (save.keys.length >= 10 && mode !== "secret") {
+        waitNote.classList.remove("hidden");
+        secretRevealTimer = setTimeout(() => {
+          waitNote.classList.add("hidden");
+          revealBtn.classList.remove("hidden");
+          sfx.key();
+        }, 1600);
+      }
+    }
+
+    function closeSettings() {
+      settingsOverlay.classList.add("hidden");
+      if (secretRevealTimer) { clearTimeout(secretRevealTimer); secretRevealTimer = null; }
+    }
+
+    // ==========================
+    // FULLSCREEN + LANDSCAPE
+    // ==========================
+    async function requestLandscapeFullscreen() {
+      try {
+        const el = document.documentElement;
+        if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen();
+        if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape").catch(() => {});
+      } catch (_) {}
+    }
+
+    // ==========================
+    // HELPERS
+    // ==========================
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+    function rectCircleOverlap(rx, ry, rw, rh, cx, cy, r) {
+      const nx = Math.max(rx, Math.min(cx, rx + rw));
+      const ny = Math.max(ry, Math.min(cy, ry + rh));
+      const dx = cx - nx, dy = cy - ny;
+      return dx * dx + dy * dy < r * r;
+    }
+    function burst(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 80 + Math.random() * 240;
+        particles.push({
+          x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+          life: 0.25 + Math.random() * 0.25, max: 0.5, color, sz: 3 + Math.random() * 4
+        });
+      }
+    }
+    function fmtTime(ms) {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    }
+
+    function killPlayer(pl) {
+      if (pl.dead || transitionTimer > 0) return;
+      pl.dead = true;
+      sfx.die();
+      burst(pl.x + PW / 2, pl.y + PH / 2, pl.color, 16);
+      if (mode === "versus") { pl.respawnTimer = 0.6; return; }
+      stageDeaths++;
+      runDeaths++;
+      save.deaths++;
+      persistSave();
+      updateHUD();
+      pl.respawnTimer = 0.34;
+    }
+
+    function winSoloStage() {
+      if (transitionTimer > 0) return;
+      sfx.win();
+      burst(level.door.x + 19, level.door.y + 26, level.secret ? PAL.purpleLight : PAL.door, 20);
+      transitionTimer = 0.36;
+
+      setTimeout(() => {
+        if (mode === "secret") {
+          save.trueEnding = true;
+          persistSave();
+          showWinModal("True Ending!", "You survived the Double-Purple Door.", runDeaths, fmtTime(performance.now() - runStart), "10/10", "Door Map", openMap);
+          return;
+        }
+        const door = CAMPAIGN.doors[doorIdx];
+        if (stageInDoor < door.stages.length - 1) {
+          stageInDoor++;
+          loadCurrentStage(true);
+        } else {
+          if (!save.doorsCleared.includes(door.id)) {
+            save.doorsCleared.push(door.id);
+            persistSave();
+          }
+          const hasNext = doorIdx < CAMPAIGN.doors.length - 1;
+          showWinModal(
+            `${door.name} Cleared`,
+            hasNext ? "Checkpoint saved! Next door unlocked on the map." : "All 20 stages cleared! Collect all 10 purple keys for the secret ending.",
+            runDeaths,
+            fmtTime(performance.now() - runStart),
+            `${save.keys.length}/10`,
+            hasNext ? "Next Door" : "Open Map",
+            () => (hasNext ? startDoor(doorIdx + 1) : openMap())
+          );
+        }
+      }, 360);
+    }
+
+    function winVersusRound(winnerIdx) {
+      if (transitionTimer > 0) return;
+      sfx.win();
+      vsScore[winnerIdx]++;
+      updateHUD();
+      burst(level.door.x + 19, level.door.y + 26, winnerIdx === 0 ? PAL.p1 : PAL.p2, 22);
+      transitionTimer = 0.85;
+      showBanner(`P${winnerIdx + 1} WINS ROUND ${vsRound + 1}!`, "amber", 0.9);
+
+      setTimeout(() => {
+        if (vsScore[winnerIdx] >= 3 || vsRound >= CAMPAIGN.versusStages.length - 1) {
+          const champ = vsScore[0] >= vsScore[1] ? "Player 1 Wins!" : "Player 2 Wins!";
+          showWinModal(champ, "Best-of-5 Versus Match Complete.", vsScore[0], vsScore[1], `R${vsRound + 1}`, "Rematch", startVersus, ["P1 Score", "P2 Score", "Rounds"]);
+        } else {
+          vsRound++;
+          loadCurrentStage(true);
+        }
+      }, 860);
+    }
+
+    function showWinModal(title, sub, s1, s2, s3, nextLabel, onNext, labels = ["Deaths", "Time", "Keys"]) {
+      document.getElementById("win-title").textContent = title;
+      document.getElementById("win-sub").textContent = sub;
+      document.getElementById("win-stat1").textContent = s1;
+      document.getElementById("win-stat2").textContent = s2;
+      document.getElementById("win-stat3").textContent = s3;
+      document.getElementById("win-lbl1").textContent = labels[0];
+      document.getElementById("win-lbl2").textContent = labels[1];
+      document.getElementById("win-lbl3").textContent = labels[2];
+      const nextBtn = document.getElementById("btn-win-next");
+      nextBtn.textContent = nextLabel;
+      nextBtn.onclick = () => { winOverlay.classList.add("hidden"); onNext(); };
+      winOverlay.classList.remove("hidden");
+    }
+
+    // ==========================
+    // SIMULATION UPDATE
+    // ==========================
+    function updateSnow(dt) {
+      mapTime += dt;
+      for (const f of SNOWFLAKES) {
+        f.y += f.vy * dt;
+        f.x += (f.vx + Math.sin(mapTime * 1.1 + f.phase) * 12) * dt;
+        if (f.y > H + 6) { f.y = -6; f.x = (f.x + W) % W; }
+        if (f.x < -6) f.x = W + 6;
+        if (f.x > W + 6) f.x = -6;
+      }
+    }
+
+    function updateMap(dt) {
+      const input = getP1Input();
+      const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      p1.vx = dir * MOVE_SPEED;
+      if (dir !== 0) p1.facing = dir;
+      p1.x = Math.max(36, Math.min(W - 36 - PW, p1.x + p1.vx * dt));
+
+      // Jump on the map enters the door you're standing in front of!
+      if (input.jump && !p1._prevJump) {
+        const cx = p1.x + PW / 2;
+        for (let i = 0; i < CAMPAIGN.doors.length; i++) {
+          const d = CAMPAIGN.doors[i];
+          if (Math.abs(cx - (d.mapX + 26)) < 36) {
+            ensureAudio(); startDoor(i); break;
+          }
+        }
+        if (Math.abs(cx - (MAP_SECRET_NODE.x + 34)) < 40) {
+          ensureAudio(); startSecret();
+        } else if (Math.abs(cx - (MAP_VS_NODE.x + 33)) < 40) {
+          ensureAudio(); openRoomsModal();
+        }
+      }
+      p1._prevJump = input.jump;
+    }
+
+    function updatePlayerPhysics(pl, input, dt) {
+      if (pl.dead) {
+        pl.respawnTimer -= dt;
+        if (pl.respawnTimer <= 0) {
+          if (mode === "versus") {
+            const sp = pl.label === "P1" ? level.spawn : level.spawn2;
+            pl.x = sp.x; pl.y = sp.y; pl.vx = 0; pl.vy = 0; pl.dead = false; pl.gDir = 1;
+          } else {
+            loadCurrentStage(false);
+          }
+        }
+        return;
+      }
+
+      let targetG = 1;
+      for (const gz of level.gravityZones) {
+        if (rectsOverlap({ x: pl.x, y: pl.y, w: PW, h: PH }, gz)) targetG = gz.gDir;
+      }
+      if (targetG !== pl.gDir) { pl.gDir = targetG; pl.grounded = false; sfx.flip(); }
+
+      let dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      if (level.reverse) dir = -dir;
+      pl.vx = dir * MOVE_SPEED;
+      if (dir !== 0) pl.facing = dir;
+
+      if (pl.grounded) pl.coyote = COYOTE_TIME;
+      else pl.coyote = Math.max(0, pl.coyote - dt);
+
+      if (input.jump && !pl._prevJump) pl.jumpBuf = JUMP_BUFFER;
+      else pl.jumpBuf = Math.max(0, pl.jumpBuf - dt);
+      pl._prevJump = input.jump;
+
+      if (pl.jumpBuf > 0 && pl.coyote > 0) {
+        pl.vy = JUMP_VEL * pl.gDir;
+        pl.grounded = false; pl.coyote = 0; pl.jumpBuf = 0;
+        sfx.jump();
+      }
+      if (!input.jump && (pl.gDir === 1 ? pl.vy < -180 : pl.vy > 180)) pl.vy *= 0.65;
+
+      pl.vy = Math.max(-880, Math.min(880, pl.vy + GRAVITY * pl.gDir * dt));
+
+      // Move X
+      pl.x += pl.vx * dt;
+      for (const b of level.blocks) {
+        if (b.kind === "fake" || b.kind === "wall_pass" || b.state === "fallen") continue;
+        if (rectsOverlap({ x: pl.x, y: pl.y, w: PW, h: PH }, b)) {
+          if (pl.vx > 0) pl.x = b.x - PW;
+          else if (pl.vx < 0) pl.x = b.x + b.w;
+          pl.vx = 0;
+        }
+      }
+
+      // Move Y
+      pl.grounded = false;
+      pl.y += pl.vy * dt;
+      for (const b of level.blocks) {
+        if (b.kind === "fake" || b.kind === "wall_pass" || b.state === "fallen") continue;
+        if (rectsOverlap({ x: pl.x, y: pl.y, w: PW, h: PH }, b)) {
+          if (pl.vy > 0) {
+            pl.y = b.y - PH;
+            if (pl.gDir === 1) pl.grounded = true;
+            if (b.kind === "crumble" && b.state === "idle") { b.state = "shaking"; b.timer = b.delay; sfx.trap(); }
+          } else if (pl.vy < 0) {
+            pl.y = b.y + b.h;
+            if (pl.gDir === -1) pl.grounded = true;
+          }
+          pl.vy = 0;
+        }
+      }
+
+      // Springs
+      for (const sp of level.springs) {
+        if (rectsOverlap({ x: pl.x, y: pl.y, w: PW, h: PH }, sp) && pl.vy >= -40) {
+          pl.vy = sp.power; pl.grounded = false; sp.anim = 0.22; sfx.spring();
+        }
+      }
+
+      if (pl.y > H + 30 || pl.y < -80) { killPlayer(pl); return; }
+
+      // Sabotage buttons
+      for (const bt of level.buttons) {
+        if (bt.cooldown > 0) continue;
+        if (rectsOverlap({ x: pl.x, y: pl.y, w: PW, h: PH }, bt)) {
+          bt.pressed = true; bt.cooldown = 0.8; sfx.sabotage();
+          showBanner(`SABOTAGE! (${bt.label})`, "amber", 1.1);
+          if (onlineMode && roomWs && roomWs.readyState === 1) {
+            try { roomWs.send(JSON.stringify({ type: "sabotage", btnId: bt.id })); } catch (_) {}
+          }
+          for (const sp of level.spikes) if (sp.dropByBtn === bt.id && !sp.triggered) { sp.active = true; sp.triggered = true; }
+          for (const sw of level.saws) if (sw.onBtn === bt.id) sw.active = true;
+        }
+      }
+
+      const pb = { x: pl.x, y: pl.y, w: PW, h: PH };
+      for (const s of level.spikes) {
+        if (s.trig && !s.triggered && rectsOverlap(pb, s.trig)) { s.triggered = true; s.active = true; sfx.trap(); }
+      }
+      for (const s of level.spikes) {
+        if (!s.active) continue;
+        const hb = { x: s.x + 3, y: s.y + 3, w: Math.max(4, s.w - 6), h: Math.max(4, s.h - 5) };
+        if (rectsOverlap(pb, hb)) { killPlayer(pl); return; }
+      }
+      for (const sw of level.saws) {
+        if (!sw.active) continue;
+        if (rectCircleOverlap(pl.x, pl.y, PW, PH, sw.cx, sw.cy, sw.r - 4)) { killPlayer(pl); return; }
+      }
+
+      if (mode !== "versus") {
+        for (const k of level.keys) {
+          if (k.collected || !k.visible) continue;
+          if (rectCircleOverlap(pl.x, pl.y, PW, PH, k.x, k.y, k.r + 6)) {
+            k.collected = true; k.visible = false;
+            if (!save.keys.includes(k.id)) { save.keys.push(k.id); persistSave(); }
+            sfx.key(); burst(k.x, k.y, PAL.purpleLight, 20); updateHUD();
+            showBanner(`PURPLE KEY FOUND (${save.keys.length}/10)!`, "purple", 2.0);
+          }
+        }
+      }
+
+      for (const fd of level.fakeDoors) {
+        if (rectsOverlap(pb, fd)) {
+          sfx.die(); burst(fd.x + 19, fd.y + 26, PAL.spike, 14); showBanner("FAKE DOOR!", "", 1.2);
+          killPlayer(pl); return;
+        }
+      }
+
+      const d = level.door;
+      if (d.runaway && d.hops < d.runaway.length) {
+        const hop = d.runaway[d.hops];
+        const dist = Math.hypot((pl.x + PW / 2) - (d.x + d.w / 2), (pl.y + PH / 2) - (d.y + d.h / 2));
+        if (dist < hop.triggerDist) { d.x = hop.x; d.y = hop.y; d.hops++; sfx.trap(); burst(d.x + 19, d.y + 26, PAL.door, 10); }
+      }
+
+      if (rectsOverlap(pb, d)) {
+        if (mode === "versus") {
+          if (onlineMode) {
+            if (roomWs && roomWs.readyState === 1 && transitionTimer <= 0) {
+              transitionTimer = 1.0;
+              try { roomWs.send(JSON.stringify({ type: "win_round" })); } catch (_) {}
+            }
+          } else {
+            winVersusRound(pl.label === "P1" ? 0 : 1);
+          }
+        } else {
+          winSoloStage();
+        }
+      }
+    }
+
+    function updateWorld(dt) {
+      updateSnow(dt);
+      if (bannerTimer > 0) {
+        bannerTimer -= dt;
+        if (bannerTimer <= 0) bannerEl.classList.remove("show");
+      }
+      if (mode === "map") { updateMap(dt); return; }
+      if (!level) return;
+      if (transitionTimer > 0) transitionTimer -= dt;
+
+      for (const b of level.blocks) {
+        if (b.kind === "crumble") {
+          if (b.state === "shaking") { b.timer -= dt; if (b.timer <= 0) b.state = "falling"; }
+          else if (b.state === "falling") { b.vy += 1200 * dt; b.y += b.vy * dt; if (b.y > H + 100) b.state = "fallen"; }
+        } else if (b.kind === "moving" && b.move) {
+          const dist = Math.hypot(b.move.dx, b.move.dy) || 1;
+          const period = dist / b.move.speed;
+          b.t += dt;
+          const phase = b.t % (period * 2);
+          const u = phase < period ? phase / period : 1 - (phase - period) / period;
+          b.x = b.ox + b.move.dx * u;
+          b.y = b.oy + b.move.dy * u;
+        }
+      }
+
+      for (const s of level.spikes) {
+        if (s.active && s.drop) {
+          s.vy += 1400 * dt;
+          s.y += Math.min(s.dropSpeed, s.vy) * dt;
+          if (s.y > H + 40) s.active = false;
+        }
+      }
+
+      for (const sw of level.saws) {
+        if (!sw.active) continue;
+        sw.angle += 10 * dt;
+        if (sw.move) {
+          const dist = Math.hypot(sw.move.dx, sw.move.dy) || 1;
+          const period = dist / sw.move.speed;
+          sw.t += dt;
+          const phase = sw.t % (period * 2);
+          const u = phase < period ? phase / period : 1 - (phase - period) / period;
+          sw.cx = sw.ocx + sw.move.dx * u;
+          sw.cy = sw.ocy + sw.move.dy * u;
+        }
+      }
+
+      for (const sp of level.springs) if (sp.anim > 0) sp.anim = Math.max(0, sp.anim - dt);
+      for (const bt of level.buttons) if (bt.cooldown > 0) { bt.cooldown = Math.max(0, bt.cooldown - dt); if (bt.cooldown === 0) bt.pressed = false; }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 760 * dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      if (mode === "campaign" || mode === "secret") updatePlayerPhysics(p1, getP1Input(), dt);
+      else if (mode === "versus") {
+        if (onlineMode) {
+          const me = myRole === "p1" ? p1 : p2;
+          const opp = myRole === "p1" ? p2 : p1;
+          updatePlayerPhysics(me, getP1Input(), dt);
+          // Smoothly interpolate remote opponent
+          opp.x += (oppTarget.x - opp.x) * Math.min(1, dt * 18);
+          opp.y += (oppTarget.y - opp.y) * Math.min(1, dt * 18);
+          opp.facing = oppTarget.facing;
+          opp.gDir = oppTarget.gDir;
+          opp.dead = oppTarget.dead;
+          netSendTimer += dt;
+          if (netSendTimer >= 0.05 && roomWs && roomWs.readyState === 1) {
+            netSendTimer = 0;
+            try {
+              roomWs.send(JSON.stringify({
+                type: "state", x: Math.round(me.x), y: Math.round(me.y),
+                facing: me.facing, gDir: me.gDir, dead: me.dead
+              }));
+            } catch (_) {}
+          }
+        } else {
+          updatePlayerPhysics(p1, getP1Input(), dt);
+          updatePlayerPhysics(p2, getP2Input(), dt);
+        }
+      }
+    }
+
+    // ==========================
+    // WINTER DECORATION RENDERER (Flat Matte — Zero Neon!)
+    // ==========================
+    function drawPineTree(cx, baseY, w, h, shade = 0) {
+      // Trunk
+      ctx.fillStyle = "#3f2e21";
+      ctx.fillRect(cx - w * 0.08, baseY - h * 0.14, w * 0.16, h * 0.14);
+      // 3 stacked pine tiers
+      const color = shade ? PAL.pineMid : PAL.pineDark;
+      for (let t = 0; t < 3; t++) {
+        const tw = w * (1 - t * 0.22);
+        const tyBot = baseY - h * (0.12 + t * 0.24);
+        const tyTop = tyBot - h * 0.42;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(cx, tyTop);
+        ctx.lineTo(cx - tw / 2, tyBot);
+        ctx.lineTo(cx + tw / 2, tyBot);
+        ctx.closePath();
+        ctx.fill();
+        // Snow cap triangle
+        ctx.fillStyle = PAL.pineSnow;
+        ctx.beginPath();
+        ctx.moveTo(cx, tyTop);
+        ctx.lineTo(cx - tw * 0.22, tyTop + (tyBot - tyTop) * 0.34);
+        ctx.lineTo(cx + tw * 0.22, tyTop + (tyBot - tyTop) * 0.34);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    const LIGHT_BULBS = Array.from({ length: 20 }, (_, i) => {
+      const x = 40 + i * 46;
+      const sag = Math.sin(((x - 24) / 114) * Math.PI) * 12;
+      return { x, y: 31 + sag, c: LIGHT_COLORS[i % LIGHT_COLORS.length], i };
+    });
+
+    // Pre-rendered static winter backdrop (zero per-frame gradient/tree path overhead!)
+    let bgCache = null;
+    function ensureBgCache() {
+      if (bgCache) return bgCache;
+      const off = document.createElement("canvas");
+      off.width = W;
+      off.height = H;
+      const c = off.getContext("2d");
+      const groundY = 430;
+
+      const grad = c.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, PAL.skyTop);
+      grad.addColorStop(1, PAL.skyBot);
+      c.fillStyle = grad;
+      c.fillRect(0, 0, W, H);
+
+      // Moon
+      c.fillStyle = "#dce6f2";
+      c.beginPath(); c.arc(825, 96, 26, 0, Math.PI * 2); c.fill();
+      c.fillStyle = PAL.skyTop;
+      c.beginPath(); c.arc(835, 90, 22, 0, Math.PI * 2); c.fill();
+
+      // Hills
+      c.fillStyle = PAL.hillFar;
+      c.beginPath(); c.moveTo(0, H);
+      for (let x = 0; x <= W; x += 60) c.lineTo(x, groundY - 68 + Math.sin(x * 0.008) * 26);
+      c.lineTo(W, H); c.closePath(); c.fill();
+
+      c.fillStyle = PAL.hillNear;
+      c.beginPath(); c.moveTo(0, H);
+      for (let x = 0; x <= W; x += 60) c.lineTo(x, groundY - 26 + Math.cos(x * 0.011) * 18);
+      c.lineTo(W, H); c.closePath(); c.fill();
+
+      // Pine trees (archalar) baked once
+      for (let i = 0; i < BG_TREES.length; i++) {
+        const t = BG_TREES[i];
+        c.fillStyle = "#3f2e21";
+        c.fillRect(t.x - t.w * 0.08, groundY - t.h * 0.14, t.w * 0.16, t.h * 0.14);
+        const col = i % 2 ? PAL.pineMid : PAL.pineDark;
+        for (let k = 0; k < 3; k++) {
+          const tw = t.w * (1 - k * 0.22);
+          const tyBot = groundY - t.h * (0.12 + k * 0.24);
+          const tyTop = tyBot - t.h * 0.42;
+          c.fillStyle = col;
+          c.beginPath(); c.moveTo(t.x, tyTop); c.lineTo(t.x - tw / 2, tyBot); c.lineTo(t.x + tw / 2, tyBot); c.closePath(); c.fill();
+          c.fillStyle = PAL.pineSnow;
+          c.beginPath(); c.moveTo(t.x, tyTop);
+          c.lineTo(t.x - tw * 0.22, tyTop + (tyBot - tyTop) * 0.34);
+          c.lineTo(t.x + tw * 0.22, tyTop + (tyBot - tyTop) * 0.34);
+          c.closePath(); c.fill();
+        }
+      }
+
+      // Wire baked once
+      c.strokeStyle = "#334155";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      for (let x = 24; x <= W - 24; x += 24) {
+        const sag = Math.sin(((x - 24) / 114) * Math.PI) * 12;
+        if (x === 24) c.moveTo(x, 28 + sag);
+        else c.lineTo(x, 28 + sag);
+      }
+      c.stroke();
+
+      bgCache = off;
+      return off;
+    }
+
+    function drawFestiveLights() {
+      for (let i = 0; i < LIGHT_BULBS.length; i++) {
+        const b = LIGHT_BULBS[i];
+        const pulse = 0.62 + 0.38 * Math.sin(mapTime * 2.4 + b.i * 1.1);
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = b.c;
+        ctx.fillRect(b.x - 3, b.y - 3, 6, 6);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawWinterBackdrop() {
+      ctx.drawImage(ensureBgCache(), 0, 0);
+      drawFestiveLights();
+    }
+
+    function drawSnowflakes() {
+      ctx.fillStyle = "rgba(226, 232, 240, 0.72)";
+      for (let i = 0; i < SNOWFLAKES.length; i++) {
+        const f = SNOWFLAKES[i];
+        const s = f.r * 1.6;
+        ctx.fillRect(f.x, f.y, s, s);
+      }
+    }
+
+    // ==========================
+    // MAP OVERWORLD RENDERER (Level Devil Style!)
+    // ==========================
+    function drawMap() {
+      drawWinterBackdrop(430);
+
+      // Decorative gifts on snow ground
+      for (const g of GIFT_BOXES) {
+        ctx.fillStyle = g.c;
+        ctx.fillRect(g.x, g.y + 6, g.w, g.h);
+        ctx.fillStyle = g.r;
+        ctx.fillRect(g.x + g.w / 2 - 2, g.y + 6, 4, g.h);
+        ctx.fillRect(g.x, g.y + 6 + g.h / 2 - 2, g.w, 4);
+      }
+
+      // Title banner painted cleanly onto winter sky
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "900 42px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("EVIL DEVIL", W / 2, 138);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "700 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.fillText("20 STAGES · 10 PURPLE KEYS · 2P VERSUS  —  CLICK A DOOR OR WALK & JUMP TO ENTER", W / 2, 162);
+
+      // Ground snow deck
+      ctx.fillStyle = PAL.block;
+      ctx.fillRect(0, 430, W, 110);
+      ctx.fillStyle = PAL.snowCap;
+      ctx.fillRect(0, 430, W, 7);
+
+      // Dotted path connecting doors
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      ctx.moveTo(138, 398);
+      ctx.lineTo(784, 398);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Draw 4 Campaign Doors
+      CAMPAIGN.doors.forEach((d, idx) => {
+        const cleared = save.doorsCleared.includes(d.id);
+        const unlocked = isDoorUnlocked(idx);
+        const hover = hoverMapIdx === idx;
+        const x = d.mapX, y = d.mapY;
+
+        // Door frame
+        ctx.fillStyle = cleared ? PAL.door : unlocked ? (hover ? "#cbd5e1" : "#475569") : "#283242";
+        ctx.fillRect(x - 4, y - 4, 60, 62);
+        // Door body
+        ctx.fillStyle = cleared ? PAL.doorInner : unlocked ? "#16202e" : "#111824";
+        ctx.fillRect(x, y, 52, 58);
+        // Door knob
+        ctx.fillStyle = cleared ? "#86efac" : unlocked ? "#f8fafc" : "#475569";
+        ctx.fillRect(x + 38, y + 30, 5, 5);
+        // Snow cap on door frame
+        ctx.fillStyle = PAL.snowCap;
+        ctx.fillRect(x - 6, y - 9, 64, 6);
+
+        // Code label above
+        ctx.fillStyle = cleared ? "#86efac" : unlocked ? "#f8fafc" : "#64748b";
+        ctx.font = "800 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${d.code} · 5 STG`, x + 26, y - 18);
+
+        // Door title + key count below on snow
+        let gotK = 0, totK = 0;
+        d.stages.forEach(st => (st.keys || []).forEach(k => { totK++; if (save.keys.includes(k.id)) gotK++; }));
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "700 12px sans-serif";
+        ctx.fillText(d.name, x + 26, 458);
+        ctx.fillStyle = cleared ? "#86efac" : unlocked ? "#c4b5fd" : "#64748b";
+        ctx.font = "700 11px sans-serif";
+        ctx.fillText(cleared ? `CLEARED · ${gotK}/${totK}K` : unlocked ? (totK ? `${gotK}/${totK} KEYS` : "OPEN") : "LOCKED", x + 26, 476);
+      });
+
+      // Secret Double-Purple Door
+      const allKeys = save.keys.length >= 10;
+      const sx = MAP_SECRET_NODE.x, sy = MAP_SECRET_NODE.y;
+      ctx.fillStyle = allKeys ? PAL.purple : "#3b2c54";
+      ctx.fillRect(sx - 4, sy - 4, 76, 62);
+      ctx.fillStyle = PAL.purpleDark;
+      ctx.fillRect(sx, sy, 32, 58);
+      ctx.fillRect(sx + 36, sy, 32, 58);
+      ctx.fillStyle = allKeys ? PAL.purpleLight : "#6b5a8a";
+      ctx.fillRect(sx + 25, sy + 30, 4, 6);
+      ctx.fillRect(sx + 39, sy + 30, 4, 6);
+      ctx.fillStyle = PAL.snowCap;
+      ctx.fillRect(sx - 6, sy - 9, 80, 6);
+      ctx.fillStyle = allKeys ? "#ddd6fe" : "#8b7aa8";
+      ctx.font = "800 12px sans-serif";
+      ctx.fillText(allKeys ? "SECRET" : `${save.keys.length}/10`, sx + 34, sy - 18);
+      ctx.fillStyle = "#ddd6fe";
+      ctx.font = "700 11px sans-serif";
+      ctx.fillText("True End", sx + 34, 458);
+
+      // 2P Versus Portal
+      const vx = MAP_VS_NODE.x, vy = MAP_VS_NODE.y;
+      ctx.fillStyle = hoverMapIdx === 5 ? "#fbbf24" : PAL.amber;
+      ctx.fillRect(vx - 4, vy - 4, 74, 62);
+      ctx.fillStyle = "#451a03";
+      ctx.fillRect(vx, vy, 66, 58);
+      ctx.fillStyle = "#fef3c7";
+      ctx.font = "900 20px sans-serif";
+      ctx.fillText("2P", vx + 33, vy + 36);
+      ctx.fillStyle = PAL.snowCap;
+      ctx.fillRect(vx - 6, vy - 9, 78, 6);
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "800 12px sans-serif";
+      ctx.fillText("VERSUS", vx + 33, vy - 18);
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "700 11px sans-serif";
+      ctx.fillText("Best of 5", vx + 33, 458);
+
+      // Draw walkable player avatar on map
+      drawPlayer(p1);
+      drawSnowflakes();
+    }
+
+    // ==========================
+    // STAGE RENDERER
+    // ==========================
+    function drawPlayer(pl) {
+      if (pl.dead) return;
+      ctx.fillStyle = pl.color;
+      ctx.fillRect(pl.x, pl.y, PW, PH);
+      ctx.fillStyle = "#0f172a";
+      const ex = pl.facing > 0 ? pl.x + 14 : pl.x + 4;
+      const ey = pl.gDir > 0 ? pl.y + 9 : pl.y + 20;
+      ctx.fillRect(ex, ey, 4, 5);
+      ctx.fillRect(ex + 6, ey, 4, 5);
+      if (mode === "versus") {
+        ctx.fillStyle = pl.color;
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(pl.label, pl.x + PW / 2, pl.y - 5);
+      }
+    }
+
+    function drawDoor(d, isFake = false) {
+      if (d.doublePurple) {
+        ctx.fillStyle = PAL.purple;
+        ctx.fillRect(d.x - 10, d.y, d.w + 20, d.h);
+        ctx.fillStyle = PAL.purpleDark;
+        ctx.fillRect(d.x - 5, d.y + 5, (d.w + 10) / 2 - 2, d.h - 5);
+        ctx.fillRect(d.x + d.w / 2 + 2, d.y + 5, (d.w + 10) / 2 - 2, d.h - 5);
+        ctx.fillStyle = PAL.purpleLight;
+        ctx.fillRect(d.x + d.w / 2 - 6, d.y + 26, 3, 5);
+        ctx.fillRect(d.x + d.w / 2 + 3, d.y + 26, 3, 5);
+        return;
+      }
+      ctx.fillStyle = isFake ? PAL.doorFake : PAL.door;
+      ctx.fillRect(d.x, d.y, d.w, d.h);
+      ctx.fillStyle = PAL.doorInner;
+      ctx.fillRect(d.x + 5, d.y + 5, d.w - 10, d.h - 5);
+      ctx.fillStyle = "#dcfce7";
+      ctx.fillRect(d.x + d.w - 11, d.y + 26, 4, 4);
+    }
+
+    function drawSpike(s) {
+      if (!s.active) return;
+      ctx.fillStyle = PAL.spike;
+      const count = Math.max(2, Math.round(s.w / 14));
+      const tw = s.w / count;
+      for (let i = 0; i < count; i++) {
+        const bx = s.x + i * tw;
+        ctx.beginPath();
+        if (s.dir === "up") { ctx.moveTo(bx, s.y + s.h); ctx.lineTo(bx + tw / 2, s.y); ctx.lineTo(bx + tw, s.y + s.h); }
+        else { ctx.moveTo(bx, s.y); ctx.lineTo(bx + tw / 2, s.y + s.h); ctx.lineTo(bx + tw, s.y); }
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function drawSaw(sw) {
+      if (!sw.active) return;
+      ctx.save();
+      ctx.translate(sw.cx, sw.cy);
+      ctx.rotate(sw.angle);
+      ctx.fillStyle = PAL.saw;
+      const teeth = 10;
+      ctx.beginPath();
+      for (let i = 0; i < teeth * 2; i++) {
+        const r = i % 2 === 0 ? sw.r : sw.r * 0.68;
+        const a = (i * Math.PI) / teeth;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = PAL.sawHub;
+      ctx.beginPath();
+      ctx.arc(0, 0, sw.r * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPurpleKey(k) {
+      if (k.collected || !k.visible) return;
+      const bob = Math.sin(mapTime * 4.5) * 3;
+      const x = k.x, y = k.y + bob;
+      ctx.strokeStyle = PAL.purpleLight;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x - 4, y, 5.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + 1, y); ctx.lineTo(x + 12, y);
+      ctx.moveTo(x + 8, y); ctx.lineTo(x + 8, y + 4);
+      ctx.moveTo(x + 11, y); ctx.lineTo(x + 11, y + 5);
+      ctx.stroke();
+    }
+
+    function draw() {
+      if (mode === "map") { drawMap(); return; }
+      drawWinterBackdrop(430);
+      if (!level) return;
+
+      for (const gz of level.gravityZones) {
+        ctx.fillStyle = gz.gDir < 0 ? "rgba(124, 58, 237, 0.14)" : "rgba(22, 163, 74, 0.10)";
+        ctx.fillRect(gz.x, gz.y, gz.w, gz.h);
+        ctx.strokeStyle = gz.gDir < 0 ? "rgba(167, 139, 250, 0.34)" : "rgba(74, 222, 128, 0.25)";
+        ctx.strokeRect(gz.x + 1, gz.y + 1, gz.w - 2, gz.h - 2);
+      }
+
+      for (const b of level.blocks) {
+        if (b.state === "fallen") continue;
+        const jx = b.state === "shaking" ? (Math.random() - 0.5) * 4 : 0;
+        const jy = b.state === "shaking" ? (Math.random() - 0.5) * 2 : 0;
+        ctx.fillStyle = b.kind === "fake" ? PAL.fakeBlock : b.kind === "wall_pass" ? "#28374a" : PAL.block;
+        ctx.fillRect(b.x + jx, b.y + jy, b.w, b.h);
+        if (b.kind !== "wall_pass" && b.y >= 30) {
+          // Subtle snow cap on platforms!
+          ctx.fillStyle = b.kind === "crumble" ? "#94a3b8" : PAL.snowCap;
+          ctx.fillRect(b.x + jx, b.y + jy, b.w, Math.min(4, b.h));
+        } else {
+          ctx.fillStyle = PAL.blockTop;
+          ctx.fillRect(b.x + jx, b.y + jy, b.w, Math.min(3, b.h));
+        }
+      }
+
+      for (const bt of level.buttons) {
+        ctx.fillStyle = bt.pressed ? "#78350f" : PAL.amber;
+        const bh = bt.pressed ? 5 : bt.h;
+        ctx.fillRect(bt.x, bt.y + (bt.h - bh), bt.w, bh);
+        ctx.fillStyle = PAL.amberLight;
+        ctx.font = "bold 9px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(bt.label, bt.x + bt.w / 2, bt.y - 4);
+      }
+
+      for (const sp of level.springs) {
+        const stretch = sp.anim > 0 ? 6 : 0;
+        ctx.fillStyle = PAL.amber;
+        ctx.fillRect(sp.x, sp.y - stretch, sp.w, sp.h + stretch);
+        ctx.fillStyle = PAL.amberLight;
+        ctx.fillRect(sp.x, sp.y - stretch, sp.w, 4);
+      }
+
+      for (const fd of level.fakeDoors) drawDoor(fd, true);
+      drawDoor(level.door, false);
+      for (const s of level.spikes) drawSpike(s);
+      for (const sw of level.saws) drawSaw(sw);
+      for (const k of level.keys) drawPurpleKey(k);
+      drawPlayer(p1);
+      if (mode === "versus") drawPlayer(p2);
+
+      for (const pt of particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.max);
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - pt.sz / 2, pt.y - pt.sz / 2, pt.sz, pt.sz);
+      }
+      ctx.globalAlpha = 1;
+      drawSnowflakes();
+    }
+
+    // ==========================
+    // CANVAS POINTER INTERACTION (Click Doors on Map!)
+    // ==========================
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scale = Math.min(rect.width / W, rect.height / H);
+      const offX = (rect.width - W * scale) / 2;
+      const offY = (rect.height - H * scale) / 2;
+      return {
+        x: (e.clientX - rect.left - offX) / scale,
+        y: (e.clientY - rect.top - offY) / scale
+      };
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      if (mode !== "map") { hoverMapIdx = -1; return; }
+      const { x, y } = getCanvasCoords(e);
+      hoverMapIdx = -1;
+      CAMPAIGN.doors.forEach((d, idx) => {
+        if (x >= d.mapX - 8 && x <= d.mapX + 60 && y >= d.mapY - 12 && y <= d.mapY + 70) hoverMapIdx = idx;
+      });
+      if (x >= MAP_SECRET_NODE.x - 8 && x <= MAP_SECRET_NODE.x + 76 && y >= MAP_SECRET_NODE.y - 12 && y <= MAP_SECRET_NODE.y + 70) hoverMapIdx = 4;
+      if (x >= MAP_VS_NODE.x - 8 && x <= MAP_VS_NODE.x + 74 && y >= MAP_VS_NODE.y - 12 && y <= MAP_VS_NODE.y + 70) hoverMapIdx = 5;
+    });
+
+    function handleMapTap(e) {
+      if (mode !== "map") return;
+      ensureAudio();
+      const { x, y } = getCanvasCoords(e);
+      for (let i = 0; i < CAMPAIGN.doors.length; i++) {
+        const d = CAMPAIGN.doors[i];
+        if (x >= d.mapX - 16 && x <= d.mapX + 68 && y >= d.mapY - 24 && y <= d.mapY + 90) {
+          startDoor(i); return;
+        }
+      }
+      if (x >= MAP_SECRET_NODE.x - 16 && x <= MAP_SECRET_NODE.x + 84 && y >= MAP_SECRET_NODE.y - 24 && y <= MAP_SECRET_NODE.y + 90) {
+        startSecret(); return;
+      }
+      if (x >= MAP_VS_NODE.x - 16 && x <= MAP_VS_NODE.x + 82 && y >= MAP_VS_NODE.y - 24 && y <= MAP_VS_NODE.y + 90) {
+        openRoomsModal(); return;
+      }
+    }
+    canvas.addEventListener("pointerup", handleMapTap);
+
+    // ==========================
+    // MAIN LOOP & EVENTS
+    // ==========================
+    let lastTime = performance.now();
+    let acc = 0;
+    function loop(now) {
+      const dt = Math.min(0.033, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+      if (settingsOverlay.classList.contains("hidden") && winOverlay.classList.contains("hidden") && roomsOverlay.classList.contains("hidden")) {
+        acc += dt;
+        let steps = 0;
+        while (acc >= FIXED_DT && steps < 4) {
+          updateWorld(FIXED_DT);
+          acc -= FIXED_DT;
+          steps++;
+        }
+        if (steps >= 4) acc = 0;
+      } else {
+        updateSnow(dt);
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault();
+      ensureAudio();
+      keysDown.add(e.code);
+      if (e.code === "KeyR" && (mode === "campaign" || mode === "secret" || mode === "versus")) loadCurrentStage(false);
+      if (e.code === "Escape") {
+        if (!settingsOverlay.classList.contains("hidden")) closeSettings();
+        else openSettings();
+      }
+    });
+    window.addEventListener("keyup", (e) => keysDown.delete(e.code));
+
+    function bindTouch(id, key) {
+      const el = document.getElementById(id);
+      const on = (e) => { e.preventDefault(); ensureAudio(); touchState[key] = true; el.classList.add("active"); };
+      const off = (e) => { e.preventDefault(); touchState[key] = false; el.classList.remove("active"); };
+      el.addEventListener("touchstart", on, { passive: false });
+      el.addEventListener("touchend", off, { passive: false });
+      el.addEventListener("touchcancel", off, { passive: false });
+      el.addEventListener("mousedown", on);
+      el.addEventListener("mouseup", off);
+      el.addEventListener("mouseleave", off);
+    }
+    bindTouch("t-left", "left");
+    bindTouch("t-right", "right");
+    bindTouch("t-jump", "jump");
+
+    document.getElementById("btn-hub").addEventListener("click", openMap);
+    document.getElementById("btn-settings-hub").addEventListener("click", openMap);
+    document.getElementById("btn-win-hub").addEventListener("click", openMap);
+    document.getElementById("btn-settings").addEventListener("click", openSettings);
+    document.getElementById("btn-close-settings").addEventListener("click", closeSettings);
+    document.getElementById("btn-restart").addEventListener("click", () => {
+      if (mode === "campaign" || mode === "secret" || mode === "versus") loadCurrentStage(false);
+    });
+    document.getElementById("btn-fullscreen").addEventListener("click", requestLandscapeFullscreen);
+    document.getElementById("btn-toggle-mute").addEventListener("click", (e) => {
+      muted = !muted;
+      e.target.textContent = muted ? "Off" : "On";
+    });
+    document.getElementById("btn-reset-save").addEventListener("click", () => {
+      save = { doorsCleared: [], keys: [], deaths: 0, trueEnding: false };
+      persistSave();
+      closeSettings();
+      openMap();
+      showBanner("Progress reset", "", 1.3);
+    });
+    document.getElementById("btn-secret-reveal").addEventListener("click", () => {
+      closeSettings();
+      startSecret();
+    });
+
+    // ==========================
+    // ONLINE 2P ROOMS (Cloudflare Durable Objects WebSocket)
+    // ==========================
+    const roomsOverlay = document.getElementById("rooms-overlay");
+    const roomsChoose = document.getElementById("rooms-choose");
+    const roomsLobby = document.getElementById("rooms-lobby");
+    const roomsStatus = document.getElementById("rooms-status");
+    const lobbyStatus = document.getElementById("lobby-status");
+
+    function openRoomsModal() {
+      roomsOverlay.classList.remove("hidden");
+      roomsChoose.classList.remove("hidden");
+      roomsLobby.classList.add("hidden");
+      roomsStatus.textContent = "";
+      roomsStatus.className = "room-status";
+    }
+    function closeRoomsModal() {
+      roomsOverlay.classList.add("hidden");
+      if (mode === "map" && roomWs) disconnectRoom();
+    }
+    function setRoomsError(msg) {
+      roomsStatus.textContent = msg;
+      roomsStatus.className = "room-status err";
+    }
+    function wsUrlForRoom(code) {
+      const base = ROOMS_WORKER_URL.replace(/^http/, "ws").replace(/\/$/, "");
+      return `${base}/api/ws?room=${encodeURIComponent(code)}`;
+    }
+    function connectRoom(code) {
+      disconnectRoom();
+      const clean = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      if (clean.length < 3) { setRoomsError("Enter a valid room code (3–6 chars)."); return; }
+      roomCode = clean;
+      roomsStatus.textContent = "Connecting...";
+      roomsStatus.className = "room-status";
+
+      let ws;
+      try {
+        ws = new WebSocket(wsUrlForRoom(clean));
+      } catch (_) {
+        setRoomsError("Online server not reachable. Use Local 2P or deploy worker.");
+        return;
+      }
+      roomWs = ws;
+
+      ws.addEventListener("open", () => {
+        pingTimer = setInterval(() => {
+          if (ws.readyState === 1) { try { ws.send(JSON.stringify({ type: "ping" })); } catch (_) {} }
+        }, 20000);
+      });
+
+      ws.addEventListener("message", (evt) => {
+        let msg;
+        try { msg = JSON.parse(evt.data); } catch (_) { return; }
+        if (msg.type === "error") {
+          setRoomsError(msg.message || "Room error");
+          disconnectRoom();
+          return;
+        }
+        if (msg.type === "joined") {
+          myRole = msg.role;
+          roomCode = msg.room || clean;
+          document.getElementById("lobby-code").textContent = roomCode;
+          roomsChoose.classList.add("hidden");
+          roomsLobby.classList.remove("hidden");
+          lobbyStatus.textContent = `You are ${myRole.toUpperCase()} (${msg.count}/2 players).`;
+          lobbyStatus.className = "room-status ok";
+          return;
+        }
+        if (msg.type === "lobby") {
+          const r1 = msg.ready && msg.ready.p1 ? "READY" : "...";
+          const r2 = msg.ready && msg.ready.p2 ? "READY" : "...";
+          lobbyStatus.textContent = `${msg.count}/2 joined · P1: ${r1} · P2: ${r2}`;
+          lobbyStatus.className = msg.count >= 2 ? "room-status ok" : "room-status";
+          if (mode === "versus" && onlineMode) {
+            roomsOverlay.classList.remove("hidden");
+            roomsChoose.classList.add("hidden");
+            roomsLobby.classList.remove("hidden");
+          }
+          return;
+        }
+        if (msg.type === "start") {
+          onlineMode = true;
+          mode = "versus";
+          vsRound = msg.round || 0;
+          vsScore = Array.isArray(msg.score) ? msg.score : [0, 0];
+          roomsOverlay.classList.add("hidden");
+          winOverlay.classList.add("hidden");
+          loadCurrentStage(true);
+          showBanner(`ONLINE MATCH — YOU ARE ${myRole.toUpperCase()}!`, "amber", 2.0);
+          return;
+        }
+        if (msg.type === "opp_state" && onlineMode) {
+          oppTarget = { x: msg.x, y: msg.y, facing: msg.facing, gDir: msg.gDir, dead: msg.dead };
+          return;
+        }
+        if (msg.type === "sabotage" && onlineMode && level) {
+          sfx.sabotage();
+          showBanner("OPPONENT SABOTAGE!", "amber", 1.1);
+          for (const sp of level.spikes) if (sp.dropByBtn === msg.btnId && !sp.triggered) { sp.active = true; sp.triggered = true; }
+          for (const sw of level.saws) if (sw.onBtn === msg.btnId) sw.active = true;
+          return;
+        }
+        if (msg.type === "round_over" && onlineMode) {
+          vsScore = msg.score || vsScore;
+          updateHUD();
+          sfx.win();
+          showBanner(`P${msg.winner + 1} WINS ROUND!`, "amber", 0.9);
+          setTimeout(() => {
+            if (onlineMode) { vsRound = msg.nextRound; loadCurrentStage(true); }
+          }, 900);
+          return;
+        }
+        if (msg.type === "match_over" && onlineMode) {
+          vsScore = msg.score || vsScore;
+          updateHUD();
+          const won = (msg.winner === 0 && myRole === "p1") || (msg.winner === 1 && myRole === "p2");
+          showWinModal(
+            won ? "Victory!" : "Defeat!",
+            `Online Best-of-5 complete (P1 ${vsScore[0]} : ${vsScore[1]} P2).`,
+            vsScore[0], vsScore[1], myRole.toUpperCase(),
+            "Rematch",
+            () => {
+              winOverlay.classList.add("hidden");
+              myReady = false;
+              document.getElementById("btn-room-ready").textContent = "READY";
+              if (roomWs && roomWs.readyState === 1) roomWs.send(JSON.stringify({ type: "rematch" }));
+            },
+            ["P1 Score", "P2 Score", "You"]
+          );
+          return;
+        }
+        if (msg.type === "opponent_left") {
+          showBanner("Opponent left the room.", "", 2.0);
+          if (mode === "versus" && onlineMode) {
+            roomsOverlay.classList.remove("hidden");
+            roomsChoose.classList.add("hidden");
+            roomsLobby.classList.remove("hidden");
+            lobbyStatus.textContent = "Opponent disconnected. Waiting (1/2)...";
+            lobbyStatus.className = "room-status err";
+          }
+        }
+      });
+
+      ws.addEventListener("error", () => {
+        setRoomsError("Could not connect to room server. Check Worker URL.");
+      });
+    }
+
+    document.getElementById("btn-close-rooms").addEventListener("click", closeRoomsModal);
+    document.getElementById("btn-local-vs").addEventListener("click", () => {
+      closeRoomsModal();
+      onlineMode = false;
+      startVersus();
+    });
+    document.getElementById("btn-create-room").addEventListener("click", async () => {
+      ensureAudio();
+      const chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+      let code = "";
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      connectRoom(code);
+    });
+    document.getElementById("btn-join-room").addEventListener("click", () => {
+      ensureAudio();
+      connectRoom(document.getElementById("input-room-code").value);
+    });
+    document.getElementById("btn-copy-code").addEventListener("click", () => {
+      try { navigator.clipboard.writeText(roomCode); showBanner("Code copied!", "", 1.2); } catch (_) {}
+    });
+    document.getElementById("btn-copy-link").addEventListener("click", () => {
+      const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(roomCode)}`;
+      try { navigator.clipboard.writeText(link); showBanner("Invite link copied!", "", 1.4); } catch (_) {}
+    });
+    document.getElementById("btn-room-ready").addEventListener("click", (e) => {
+      if (!roomWs || roomWs.readyState !== 1) return;
+      myReady = !myReady;
+      e.target.textContent = myReady ? "CANCEL READY" : "READY";
+      roomWs.send(JSON.stringify({ type: "ready", value: myReady }));
+    });
+
+    // Boot directly into the interactive snowy Door Map!
+    openMap();
+    const urlRoom = new URLSearchParams(location.search).get("room");
+    if (urlRoom) {
+      openRoomsModal();
+      document.getElementById("input-room-code").value = urlRoom.toUpperCase();
+      connectRoom(urlRoom);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

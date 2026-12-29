@@ -570,15 +570,45 @@ object ArticleApi {
 
     fun parseUpdate(rawJson: String): AppUpdateInfo? {
         return try {
-            val obj = JSONObject(rawJson).optJSONObject("update") ?: return null
+            val root = JSONObject(rawJson)
+            val cfg = root.optJSONObject("config") ?: root
+            val obj = cfg.optJSONObject("update") ?: return null
             AppUpdateInfo(
                 latestCode = obj.optInt("latest_version_code", 1),
-                latestName = obj.optString("latest_version_name", "0.5.0"),
+                latestName = obj.optString("latest_version_name", "3.0.0"),
                 notes = obj.optString("notes", "A new version is available."),
-                apkUrl = obj.optString("apk_url", "https://uzarticle.online")
+                apkUrl = obj.optString("apk_url", "https://uzarticle.online"),
+                sha256 = obj.optString("sha256", "").trim().lowercase()
             )
         } catch (_: Exception) {
             null
+        }
+    }
+
+    fun parseRemoteConfig(rawJson: String): RemoteAppConfig {
+        return try {
+            val root = JSONObject(rawJson)
+            val cfg = root.optJSONObject("config") ?: root
+            val flagsObj = cfg.optJSONObject("flags")
+            val annObj = cfg.optJSONObject("announcement")
+            RemoteAppConfig(
+                update = parseUpdate(rawJson),
+                flags = RemoteFlags(
+                    gameEnabled = flagsObj?.optBoolean("game_enabled", true) ?: true,
+                    pdfEnabled = flagsObj?.optBoolean("pdf_enabled", true) ?: true,
+                    mediaEnabled = flagsObj?.optBoolean("media_enabled", true) ?: true,
+                    walletEnabled = flagsObj?.optBoolean("wallet_enabled", true) ?: true,
+                    chatEnabled = flagsObj?.optBoolean("chat_enabled", true) ?: true,
+                    maintenanceMode = flagsObj?.optBoolean("maintenance_mode", false) ?: false
+                ),
+                announcement = RemoteAnnouncement(
+                    enabled = annObj?.optBoolean("enabled", false) ?: false,
+                    title = annObj?.optString("title", "") ?: "",
+                    body = annObj?.optString("body", "") ?: ""
+                )
+            )
+        } catch (_: Exception) {
+            RemoteAppConfig()
         }
     }
 
@@ -832,5 +862,137 @@ object ArticleApi {
             },
             onError = onError
         )
+    }
+
+    fun globalSearch(
+        context: Context,
+        query: String,
+        onResult: (users: List<JSONObject>, messages: List<JSONObject>, articles: List<JSONObject>, media: List<JSONObject>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val enc = java.net.URLEncoder.encode(query.trim(), "UTF-8")
+        fetchJson(
+            context = context,
+            path = "/v1/search?q=$enc",
+            useCache = false,
+            onResult = { body, _ ->
+                val obj = runCatching { JSONObject(body) }.getOrNull()
+                fun toList(key: String): List<JSONObject> {
+                    val arr = obj?.optJSONArray(key) ?: return emptyList()
+                    val out = ArrayList<JSONObject>(arr.length())
+                    for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { out.add(it) }
+                    return out
+                }
+                onResult(toList("users"), toList("messages"), toList("articles"), toList("media"))
+            },
+            onError = onError
+        )
+    }
+
+    fun listSessions(
+        context: Context,
+        onResult: (List<DeviceSession>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val token = UserStore.getToken(context)
+        if (token.isBlank()) {
+            onError("Sign in required.")
+            return
+        }
+        executor.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$BASE_URL/v1/sessions").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("Authorization", "Bearer $token")
+                    connectTimeout = 10_000
+                    readTimeout = 12_000
+                }
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) {
+                    mainHandler.post { onError("Failed to load devices (HTTP $code)") }
+                    return@execute
+                }
+                val arr = JSONObject(body).optJSONArray("sessions")
+                val out = mutableListOf<DeviceSession>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        out.add(
+                            DeviceSession(
+                                id = o.optString("id"),
+                                deviceName = o.optString("device_name", "Device"),
+                                osVersion = o.optString("os_version", ""),
+                                location = o.optString("location", ""),
+                                createdAt = o.optString("created_at", ""),
+                                isCurrent = o.optBoolean("is_current", false)
+                            )
+                        )
+                    }
+                }
+                mainHandler.post { onResult(out) }
+            } catch (e: Exception) {
+                mainHandler.post { onError(e.message ?: "Network error") }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    fun terminateSession(
+        context: Context,
+        sessionId: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val token = UserStore.getToken(context)
+        if (token.isBlank()) { onError("Sign in required."); return }
+        executor.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$BASE_URL/v1/sessions/$sessionId").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "DELETE"
+                    setRequestProperty("Authorization", "Bearer $token")
+                    connectTimeout = 10_000
+                    readTimeout = 12_000
+                }
+                val code = conn.responseCode
+                if (code in 200..299) mainHandler.post { onSuccess() }
+                else mainHandler.post { onError("Failed to terminate (HTTP $code)") }
+            } catch (e: Exception) {
+                mainHandler.post { onError(e.message ?: "Network error") }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    fun deleteMyAccount(
+        context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val token = UserStore.getToken(context)
+        if (token.isBlank()) { onError("Sign in required."); return }
+        executor.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$BASE_URL/v1/me").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "DELETE"
+                    setRequestProperty("Authorization", "Bearer $token")
+                    connectTimeout = 10_000
+                    readTimeout = 12_000
+                }
+                val code = conn.responseCode
+                if (code in 200..299) mainHandler.post { onSuccess() }
+                else mainHandler.post { onError("Account deletion failed (HTTP $code)") }
+            } catch (e: Exception) {
+                mainHandler.post { onError(e.message ?: "Network error") }
+            } finally {
+                conn?.disconnect()
+            }
+        }
     }
 }

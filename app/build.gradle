@@ -11,8 +11,23 @@ android {
         applicationId "online.uzarticle.edu"
         minSdk 24
         targetSdk 34
-        versionCode 30
-        versionName "2.6.2"
+        versionCode 32
+        versionName "3.0.0"
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("KEYSTORE_FILE")
+            def ksPass = System.getenv("KEYSTORE_PASSWORD")
+            def kAlias = System.getenv("KEY_ALIAS")
+            def kPass = System.getenv("KEY_PASSWORD")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias kAlias
+                keyPassword kPass
+            }
+        }
     }
 
     buildFeatures {
@@ -30,7 +45,10 @@ android {
         }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            def hasReleaseKey = System.getenv("KEYSTORE_FILE") != null &&
+                !System.getenv("KEYSTORE_FILE").isEmpty() &&
+                file(System.getenv("KEYSTORE_FILE")).exists()
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
         }
     }
 
@@ -64,7 +82,4 @@ dependencies {
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.biometric:biometric:1.1.0'
     implementation 'androidx.browser:browser:1.8.0'
-    implementation 'androidx.credentials:credentials:1.2.2'
-    implementation 'androidx.credentials:credentials-play-services-auth:1.2.2'
-    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
 }

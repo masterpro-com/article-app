@@ -31,7 +31,42 @@ data class AppUpdateInfo(
     val latestCode: Int,
     val latestName: String,
     val notes: String,
-    val apkUrl: String
+    val apkUrl: String,
+    val sha256: String = ""
+)
+
+@Immutable
+data class RemoteFlags(
+    val gameEnabled: Boolean = true,
+    val pdfEnabled: Boolean = true,
+    val mediaEnabled: Boolean = true,
+    val walletEnabled: Boolean = true,
+    val chatEnabled: Boolean = true,
+    val maintenanceMode: Boolean = false
+)
+
+@Immutable
+data class RemoteAnnouncement(
+    val enabled: Boolean = false,
+    val title: String = "",
+    val body: String = ""
+)
+
+@Immutable
+data class RemoteAppConfig(
+    val update: AppUpdateInfo? = null,
+    val flags: RemoteFlags = RemoteFlags(),
+    val announcement: RemoteAnnouncement = RemoteAnnouncement()
+)
+
+@Immutable
+data class DeviceSession(
+    val id: String,
+    val deviceName: String,
+    val osVersion: String,
+    val location: String,
+    val createdAt: String,
+    val isCurrent: Boolean
 )
 
 @Immutable

@@ -11,10 +11,12 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
- * Self-contained sideload updater: downloads APK into cache/updates and launches Android's Update dialog.
+ * Self-contained sideload updater: downloads APK into cache/updates,
+ * verifies optional SHA-256 hash, and launches Android's Update dialog.
  */
 object AppUpdater {
     private val exec = Executors.newSingleThreadExecutor()
@@ -23,6 +25,7 @@ object AppUpdater {
     fun downloadAndInstall(
         context: Context,
         apkUrl: String,
+        expectedSha256: String = "",
         onProgress: (Int) -> Unit,
         onError: (String) -> Unit,
         onReady: () -> Unit
@@ -54,12 +57,14 @@ object AppUpdater {
                 if (code !in 200..299) throw RuntimeException("Download failed (HTTP $code)")
                 val total = conn.contentLength.toLong()
                 var readTotal = 0L
+                val digest = MessageDigest.getInstance("SHA-256")
                 val buf = ByteArray(8192)
                 conn.inputStream.use { input ->
                     outFile.outputStream().use { output ->
                         while (true) {
                             val n = input.read(buf)
                             if (n <= 0) break
+                            digest.update(buf, 0, n)
                             output.write(buf, 0, n)
                             readTotal += n
                             if (total > 0L) {
@@ -69,6 +74,16 @@ object AppUpdater {
                         }
                     }
                 }
+
+                val expected = expectedSha256.trim().lowercase()
+                if (expected.isNotEmpty()) {
+                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (actual != expected) {
+                        outFile.delete()
+                        throw RuntimeException("APK integrity check failed (SHA-256 mismatch). Update blocked.")
+                    }
+                }
+
                 main.post {
                     onReady()
                     launchInstaller(appCtx, outFile)
