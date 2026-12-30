@@ -317,6 +317,43 @@ object ArticleApi {
         )
     }
 
+    fun openDirectChat(
+        context: Context,
+        userId: String = "",
+        username: String = "",
+        onResult: (ChatRoom) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val payload = JSONObject().apply {
+            if (userId.isNotBlank()) put("user_id", userId)
+            if (username.isNotBlank()) put("username", username.trim().removePrefix("@"))
+        }
+        postJsonAuth(
+            context = context,
+            path = "/v1/chats/dm",
+            payload = payload,
+            onResult = { json ->
+                val obj = runCatching { JSONObject(json).optJSONObject("room") }.getOrNull()
+                if (obj == null) {
+                    onError("Could not open conversation.")
+                } else {
+                    onResult(
+                        ChatRoom(
+                            id = obj.optString("id"),
+                            title = obj.optString("title", "User"),
+                            subtitle = obj.optString("subtitle", "Direct message"),
+                            type = obj.optString("type", "dm"),
+                            count = obj.optInt("count", obj.optInt("message_count", 0)),
+                            lastMessage = obj.optString("last_message", ""),
+                            lastTime = obj.optString("last_time", obj.optString("last_at", ""))
+                        )
+                    )
+                }
+            },
+            onError = onError
+        )
+    }
+
     fun fetchChatMessages(
         context: Context,
         roomId: String,
@@ -326,7 +363,7 @@ object ArticleApi {
         fetchJson(
             context = context,
             path = "/v1/chats/$roomId/messages",
-            useCache = true,
+            useCache = !roomId.startsWith("dm_"),
             onResult = { json, _ -> onResult(parseChatMessages(json)) },
             onError = onError
         )
@@ -386,32 +423,35 @@ object ArticleApi {
                     title = o.optString("title", "Chat"),
                     subtitle = o.optString("subtitle", ""),
                     type = o.optString("type", "chat"),
-                    count = o.optInt("count", 0),
+                    count = o.optInt("count", o.optInt("message_count", 0)),
                     lastMessage = o.optString("last_message", ""),
-                    lastTime = o.optString("last_time", "")
+                    lastTime = o.optString("last_time", o.optString("last_at", ""))
                 )
             )
         }
         return out
     }
 
-    fun parseChatMessages(rawJson: String): List<ChatMessage> {
+    fun parseChatMessages(rawJson: String, myUserId: String = ""): List<ChatMessage> {
         val arr = extractArray(rawJson, "messages")
         val out = ArrayList<ChatMessage>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            out.add(parseSingleMessage(o))
+            out.add(parseSingleMessage(o, myUserId))
         }
         return out
     }
 
-    private fun parseSingleMessage(o: JSONObject): ChatMessage {
+    private fun parseSingleMessage(o: JSONObject, myUserId: String = ""): ChatMessage {
+        val sid = o.optString("sender_id", "")
+        val isMine = if (o.has("is_mine")) o.optBoolean("is_mine", false)
+            else myUserId.isNotBlank() && sid.equals(myUserId, ignoreCase = true)
         return ChatMessage(
             id = o.optString("id", "${System.currentTimeMillis()}"),
             room = o.optString("room", ""),
-            senderId = o.optString("sender_id", ""),
+            senderId = sid,
             senderName = o.optString("sender_name", "User"),
-            isMine = o.optBoolean("is_mine", false),
+            isMine = isMine,
             text = o.optString("text", ""),
             createdAt = o.optString("created_at", "")
         )

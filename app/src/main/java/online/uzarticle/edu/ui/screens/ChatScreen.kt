@@ -1,6 +1,24 @@
 package online.uzarticle.edu.ui.screens
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.runtime.DisposableEffect
+import androidx.core.content.ContextCompat
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
+import online.uzarticle.edu.data.TinyAsrEngine
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -104,6 +122,13 @@ private fun roomStyle(room: ChatRoom): RoomStyle {
             verified = true,
             statusText = "support team"
         )
+        "dm", "direct" -> RoomStyle(
+            icon = Icons.Rounded.Person,
+            gradient = listOf(Color(0xFF2563EB), Color(0xFF60A5FA)),
+            accent = Color(0xFF2563EB),
+            verified = false,
+            statusText = if (room.subtitle.isNotBlank()) room.subtitle else "direct message"
+        )
         "ai" -> RoomStyle(
             icon = Icons.Rounded.AutoAwesome,
             gradient = listOf(Color(0xFF7C3AED), Color(0xFFA78BFA)),
@@ -152,6 +177,9 @@ fun ChatScreen(
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("all") }
+    val myUsername = remember { UserStore.getUsername(context).trim().removePrefix("@").lowercase() }
+    var globalSearching by remember { mutableStateOf(false) }
+    var openingDmId by remember { mutableStateOf<String?>(null) }
     var globalUsers by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var globalMessages by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var globalArticles by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
@@ -160,17 +188,22 @@ fun ChatScreen(
     LaunchedEffect(searchQuery) {
         val q = searchQuery.trim()
         if (q.length < 2) {
+            globalSearching = false
             globalUsers = emptyList(); globalMessages = emptyList(); globalArticles = emptyList(); globalMedia = emptyList()
             return@LaunchedEffect
         }
-        kotlinx.coroutines.delay(250)
+        globalSearching = true
+        delay(250)
         ArticleApi.globalSearch(
             context = context,
             query = q,
             onResult = { u, m, a, med ->
                 globalUsers = u; globalMessages = m; globalArticles = a; globalMedia = med
+                globalSearching = false
             },
-            onError = {}
+            onError = {
+                globalSearching = false
+            }
         )
     }
 
@@ -204,6 +237,7 @@ fun ChatScreen(
         rooms.filter { room ->
             val matchFilter = when (selectedFilter) {
                 "all" -> true
+                "dm" -> room.type.equals("dm", true) || room.type.equals("direct", true)
                 "ai" -> room.type.equals("ai", true)
                 "bot" -> room.type.equals("bot", true)
                 "support" -> room.type.equals("support", true)
@@ -246,7 +280,7 @@ fun ChatScreen(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (searchQuery.isEmpty()) {
                         Text(
-                            "Search chats...",
+                            "Search chats or @username...",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -294,6 +328,7 @@ fun ChatScreen(
         ) {
             listOf(
                 "all" to "All Chats",
+                "dm" to "Direct",
                 "ai" to "UzFPS AI",
                 "bot" to "Bots",
                 "support" to "Support",
@@ -348,7 +383,150 @@ fun ChatScreen(
             )
         }
 
+        val isSearchingGlobal = searchQuery.trim().length >= 2
         LazyColumn(modifier = Modifier.fillMaxSize()) {
+            if (isSearchingGlobal && globalSearching) {
+                item(key = "global_loading") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "Searching people and messages...",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            if (isSearchingGlobal && globalUsers.isNotEmpty()) {
+                item(key = "hdr_people") {
+                    Text(
+                        text = "PEOPLE",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BrandBlue,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+                items(globalUsers, key = { "u_" + it.optString("id") }) { u ->
+                    val uid = u.optString("id")
+                    val name = u.optString("name", "User")
+                    val uname = u.optString("username", "")
+                    val verified = u.optBoolean("verified", false)
+                    val isMe = myUsername.isNotBlank() && uname.trim().removePrefix("@").lowercase() == myUsername
+                    val isOpening = openingDmId == uid
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !isMe && !isOpening) {
+                                openingDmId = uid
+                                ArticleApi.openDirectChat(
+                                    context = context,
+                                    userId = uid,
+                                    username = uname,
+                                    onResult = { dmRoom ->
+                                        openingDmId = null
+                                        onOpenRoom(dmRoom)
+                                    },
+                                    onError = { err ->
+                                        openingDmId = null
+                                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF60A5FA)))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = name.trim().take(1).uppercase().ifBlank { "U" },
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = name,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (verified) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_telegram_verified),
+                                        contentDescription = "Verified",
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (uname.isNotBlank()) "@$uname" else "Article Edu user",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (isMe) {
+                            Text(
+                                text = "You",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
+                        } else if (isOpening) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(BrandBlue.copy(alpha = 0.14f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "Message",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = BrandBlue
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 74.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                    )
+                }
+            }
+
+            if (isSearchingGlobal && filteredRooms.isNotEmpty()) {
+                item(key = "hdr_chats") {
+                    Text(
+                        text = "CHATS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
             items(filteredRooms, key = { it.id }) { room ->
                 TelegramChatRow(room = room, onClick = { onOpenRoom(room) })
                 HorizontalDivider(
@@ -356,14 +534,70 @@ fun ChatScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                 )
             }
-            if (!loading && filteredRooms.isEmpty()) {
+
+            if (isSearchingGlobal && globalMessages.isNotEmpty()) {
+                item(key = "hdr_msgs") {
+                    Text(
+                        text = "MESSAGES",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+                items(globalMessages, key = { "m_" + it.optString("id") }) { m ->
+                    val rId = m.optString("room")
+                    val sender = m.optString("sender_name", "User")
+                    val text = m.optString("text", "")
+                    val ts = formatShortTime(m.optString("created_at", ""))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val existing = rooms.firstOrNull { it.id == rId }
+                                if (existing != null) onOpenRoom(existing)
+                                else onOpenRoom(
+                                    ChatRoom(
+                                        id = rId,
+                                        title = if (rId.startsWith("dm_")) sender else rId,
+                                        subtitle = if (rId.startsWith("dm_")) "Direct message" else "Chat",
+                                        type = if (rId.startsWith("dm_")) "dm" else "chat"
+                                    )
+                                )
+                            }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(sender, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(
+                                text,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (ts.isNotBlank()) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(ts, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                    )
+                }
+            }
+
+            if (!loading && !globalSearching && filteredRooms.isEmpty() && (!isSearchingGlobal || (globalUsers.isEmpty() && globalMessages.isEmpty()))) {
                 item(key = "empty_rooms") {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(36.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (searchQuery.isNotBlank()) "No matching chats" else "No chats yet",
+                            text = if (searchQuery.isNotBlank()) "No matching users or chats" else "No chats yet",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 14.sp
                         )
@@ -465,16 +699,135 @@ private fun ChatRoomConversationScreen(
     var loading by remember(room.id) { mutableStateOf(true) }
     var errorMsg by remember(room.id) { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val isDm = room.type.equals("dm", true) || room.type.equals("direct", true) || room.id.startsWith("dm_")
 
-    fun loadMessages() {
-        loading = true
+    // Offline Voice-to-Text state
+    var isRecording by remember(room.id) { mutableStateOf(false) }
+    var voicePreparing by remember(room.id) { mutableStateOf(false) }
+    val stopVoiceFlag = remember(room.id) { AtomicBoolean(false) }
+    var voiceBaseDraft by remember(room.id) { mutableStateOf("") }
+    var voiceCommitted by remember(room.id) { mutableStateOf("") }
+
+    fun loadMessages(silent: Boolean = false) {
+        if (!silent) loading = true
         errorMsg = null
         ArticleApi.fetchChatMessages(
             context = context,
             roomId = room.id,
             onResult = { list -> messages = list; loading = false },
-            onError = { msg -> errorMsg = msg; loading = false }
+            onError = { msg ->
+                if (!silent) errorMsg = msg
+                loading = false
+            }
         )
+    }
+
+    @SuppressLint("MissingPermission")
+    fun beginVoiceInput() {
+        if (isRecording || voicePreparing) return
+        voicePreparing = true
+        voiceBaseDraft = draft.trim()
+        voiceCommitted = ""
+        stopVoiceFlag.set(false)
+        Thread {
+            val main = Handler(Looper.getMainLooper())
+            val loadRes = TinyAsrEngine.ensureLoaded(context)
+            if (loadRes.isFailure) {
+                main.post {
+                    voicePreparing = false
+                    Toast.makeText(context, "Voice input is not ready yet.", Toast.LENGTH_SHORT).show()
+                }
+                return@Thread
+            }
+            val session = TinyAsrEngine.startSession("en")
+            if (session == 0L) {
+                main.post {
+                    voicePreparing = false
+                    Toast.makeText(context, "Could not start voice input.", Toast.LENGTH_SHORT).show()
+                }
+                return@Thread
+            }
+            val sr = TinyAsrEngine.SAMPLE_RATE
+            val minBuf = AudioRecord.getMinBufferSize(
+                sr,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(sr / 2)
+            val recorder = runCatching {
+                AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    sr,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    minBuf * 2
+                )
+            }.getOrNull()
+            if (recorder == null || recorder.state != AudioRecord.STATE_INITIALIZED) {
+                TinyAsrEngine.closeSession(session)
+                main.post {
+                    voicePreparing = false
+                    Toast.makeText(context, "Microphone could not be started.", Toast.LENGTH_SHORT).show()
+                }
+                return@Thread
+            }
+            main.post {
+                voicePreparing = false
+                isRecording = true
+            }
+            val shortBuf = ShortArray(sr / 5)
+            val floatBuf = FloatArray(shortBuf.size)
+            runCatching { recorder.startRecording() }
+            while (!stopVoiceFlag.get()) {
+                val n = recorder.read(shortBuf, 0, shortBuf.size)
+                if (n > 0) {
+                    for (i in 0 until n) floatBuf[i] = shortBuf[i] / 32768f
+                    val chunk = if (n == floatBuf.size) floatBuf else floatBuf.copyOf(n)
+                    val ev = TinyAsrEngine.parseEvents(TinyAsrEngine.pushAudio(session, chunk))
+                    if (ev.committedAppend.isNotEmpty() || ev.partial != null) {
+                        main.post {
+                            if (ev.committedAppend.isNotEmpty()) {
+                                voiceCommitted = if (voiceCommitted.isBlank()) ev.committedAppend
+                                else "$voiceCommitted ${ev.committedAppend}"
+                            }
+                            val live = listOf(voiceCommitted, ev.partial.orEmpty())
+                                .filter { it.isNotBlank() }.joinToString(" ").trim()
+                            draft = listOf(voiceBaseDraft, live)
+                                .filter { it.isNotBlank() }.joinToString(" ").trim()
+                        }
+                    }
+                }
+            }
+            runCatching { recorder.stop(); recorder.release() }
+            val finEv = TinyAsrEngine.parseEvents(TinyAsrEngine.finishSession(session))
+            TinyAsrEngine.closeSession(session)
+            main.post {
+                val finalSpoken = when {
+                    !finEv.replaceAll.isNullOrBlank() -> finEv.replaceAll
+                    finEv.committedAppend.isNotEmpty() ->
+                        if (voiceCommitted.isBlank()) finEv.committedAppend
+                        else "$voiceCommitted ${finEv.committedAppend}"
+                    else -> voiceCommitted
+                }.trim()
+                if (finalSpoken.isNotBlank()) {
+                    draft = listOf(voiceBaseDraft, finalSpoken)
+                        .filter { it.isNotBlank() }.joinToString(" ").trim()
+                }
+                isRecording = false
+            }
+        }.start()
+    }
+
+    val micPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) beginVoiceInput()
+        else Toast.makeText(context, "Microphone permission is needed for voice input.", Toast.LENGTH_SHORT).show()
+    }
+
+    DisposableEffect(room.id) {
+        onDispose {
+            stopVoiceFlag.set(true)
+        }
     }
 
     fun sendText(text: String) {
@@ -501,7 +854,15 @@ private fun ChatRoomConversationScreen(
         )
     }
 
-    LaunchedEffect(room.id) { loadMessages() }
+    LaunchedEffect(room.id) {
+        loadMessages(silent = false)
+        if (isDm) {
+            while (true) {
+                delay(4000)
+                loadMessages(silent = true)
+            }
+        }
+    }
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.size - 1)
@@ -630,24 +991,26 @@ private fun ChatRoomConversationScreen(
                         Text(room.title, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "No messages yet. Say hello or pick a prompt below.",
+                            if (isDm) "No messages yet. Say hello!" else "No messages yet. Say hello or pick a prompt below.",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            quickPrompts.forEach { p ->
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(style.accent.copy(alpha = 0.14f))
-                                        .clickable { sendText(p) }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                                ) {
-                                    Text(p, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = style.accent)
+                        if (!isDm) {
+                            Spacer(Modifier.height(16.dp))
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                quickPrompts.forEach { p ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(style.accent.copy(alpha = 0.14f))
+                                            .clickable { sendText(p) }
+                                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                                    ) {
+                                        Text(p, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = style.accent)
+                                    }
                                 }
                             }
                         }
@@ -668,63 +1031,137 @@ private fun ChatRoomConversationScreen(
             }
         }
 
-        // Telegram-style floating input bar
+        // Telegram-style floating input bar with Voice-to-Text
         Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                        .padding(horizontal = 16.dp, vertical = 11.dp)
-                ) {
-                    if (draft.isEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (isRecording || voicePreparing) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFFEF4444).copy(alpha = 0.12f))
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFEF4444))
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            "Message",
-                            fontSize = 15.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = if (voicePreparing) "Preparing voice input..." else "Listening... tap stop when done",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFDC2626)
                         )
                     }
-                    BasicTextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        maxLines = 4,
-                        textStyle = TextStyle(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 15.sp
-                        ),
-                        cursorBrush = SolidColor(BrandBlue),
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
-                Spacer(Modifier.width(8.dp))
-                val canSend = draft.trim().isNotEmpty() && !sending
-                Box(
+                Row(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(if (canSend) BrandBlue else MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(enabled = canSend) { sendText(draft) },
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    if (sending) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                            .padding(horizontal = 16.dp, vertical = 11.dp)
+                    ) {
+                        if (draft.isEmpty()) {
+                            Text(
+                                "Message",
+                                fontSize = 15.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        BasicTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            maxLines = 4,
+                            textStyle = TextStyle(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 15.sp
+                            ),
+                            cursorBrush = SolidColor(BrandBlue),
+                            modifier = Modifier.fillMaxWidth()
                         )
-                    } else {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Send",
-                            tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    isRecording -> Color(0xFFEF4444)
+                                    voicePreparing -> BrandBlue.copy(alpha = 0.25f)
+                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                }
+                            )
+                            .clickable(enabled = !voicePreparing && !sending) {
+                                if (isRecording) {
+                                    stopVoiceFlag.set(true)
+                                } else {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECORD_AUDIO
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (granted) beginVoiceInput()
+                                    else micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when {
+                            voicePreparing -> CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = BrandBlue
+                            )
+                            isRecording -> Icon(
+                                Icons.Rounded.Stop,
+                                contentDescription = "Stop voice input",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            else -> Icon(
+                                Icons.Rounded.Mic,
+                                contentDescription = "Voice input",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    val canSend = draft.trim().isNotEmpty() && !sending
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(if (canSend) BrandBlue else MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable(enabled = canSend) {
+                                if (isRecording) stopVoiceFlag.set(true)
+                                sendText(draft)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (sending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                        } else {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = "Send",
+                                tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
