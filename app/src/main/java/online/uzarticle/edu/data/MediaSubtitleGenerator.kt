@@ -112,10 +112,11 @@ object MediaSubtitleGenerator {
             val channels = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 1
             val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
 
-            codec = MediaCodec.createDecoderByType(mime).apply {
+            val decoder = MediaCodec.createDecoderByType(mime).apply {
                 configure(format, null, null, 0)
                 start()
             }
+            codec = decoder
 
             val info = MediaCodec.BufferInfo()
             var inputDone = false
@@ -139,16 +140,16 @@ object MediaSubtitleGenerator {
             var lastPct = -1
             while (!outputDone) {
                 if (!inputDone) {
-                    val inIdx = codec.dequeueInputBuffer(10_000)
+                    val inIdx = decoder.dequeueInputBuffer(10_000)
                     if (inIdx >= 0) {
-                        val inBuf = codec.getInputBuffer(inIdx)!!
+                        val inBuf = decoder.getInputBuffer(inIdx)!!
                         val sampleSize = extractor.readSampleData(inBuf, 0)
                         if (sampleSize < 0) {
-                            codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            decoder.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
                             val pts = extractor.sampleTime
-                            codec.queueInputBuffer(inIdx, 0, sampleSize, pts, 0)
+                            decoder.queueInputBuffer(inIdx, 0, sampleSize, pts, 0)
                             extractor.advance()
                             if (durationUs > 0L && pts > 0L) {
                                 val pct = ((pts * 95L) / durationUs).toInt().coerceIn(0, 95)
@@ -161,13 +162,13 @@ object MediaSubtitleGenerator {
                     }
                 }
 
-                val outIdx = codec.dequeueOutputBuffer(info, 10_000)
+                val outIdx = decoder.dequeueOutputBuffer(info, 10_000)
                 if (outIdx >= 0) {
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
                         outputDone = true
                     }
                     if (info.size > 0) {
-                        val outBuf = codec.getOutputBuffer(outIdx)!!
+                        val outBuf = decoder.getOutputBuffer(outIdx)!!
                         outBuf.position(info.offset)
                         outBuf.limit(info.offset + info.size)
                         val shortBuf = outBuf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
@@ -198,7 +199,7 @@ object MediaSubtitleGenerator {
                             drainTinyAsr()
                         }
                     }
-                    codec.releaseOutputBuffer(outIdx, false)
+                    decoder.releaseOutputBuffer(outIdx, false)
                 }
             }
 
