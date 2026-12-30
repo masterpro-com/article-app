@@ -68,7 +68,7 @@ object AppUpdater {
         exec.execute {
             var conn: HttpURLConnection? = null
             try {
-                val dir = File(appCtx.cacheDir, "updates").apply { mkdirs() }
+                val dir = File(appCtx.filesDir, "updates").apply { if (!exists()) mkdirs() }
                 val tmpFile = File(dir, "article-edu-downloading.apk")
                 val outFile = File(dir, "article-edu-latest.apk")
                 if (tmpFile.exists()) tmpFile.delete()
@@ -81,7 +81,8 @@ object AppUpdater {
                 val digest = MessageDigest.getInstance("SHA-256")
                 val buf = ByteArray(16_384)
                 conn.inputStream.use { input ->
-                    tmpFile.outputStream().use { output ->
+                    tmpFile.parentFile?.let { if (!it.exists()) it.mkdirs() }
+                tmpFile.outputStream().use { output ->
                         while (true) {
                             val n = input.read(buf)
                             if (n <= 0) break
