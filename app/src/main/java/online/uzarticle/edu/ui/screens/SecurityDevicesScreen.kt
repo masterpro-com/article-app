@@ -50,6 +50,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import kotlinx.coroutines.delay
+import kotlin.random.Random
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.DeviceSession
 import online.uzarticle.edu.data.UserStore
@@ -238,38 +249,193 @@ fun SecurityDevicesScreen(
     }
 
     if (showDeleteConfirm) {
+        var step by remember { mutableStateOf(1) }
+        var a by remember { mutableStateOf(Random.nextInt(12, 39)) }
+        var b by remember { mutableStateOf(Random.nextInt(6, 19)) }
+        var isMultiply by remember { mutableStateOf(false) }
+        var puzzleInput by remember { mutableStateOf("") }
+        var password by remember { mutableStateOf("") }
+        var showPass by remember { mutableStateOf(false) }
+        var confirmHandle by remember { mutableStateOf("") }
+        var deleteErr by remember { mutableStateOf<String?>(null) }
+        var countdown by remember { mutableStateOf(5) }
+        val expectedAnswer = if (isMultiply) a * b else a + b
+        val expectedUsername = UserStore.getUsername(context).trim().removePrefix("@")
+
+        LaunchedEffect(step) {
+            if (step == 3) {
+                countdown = 5
+                while (countdown > 0) {
+                    delay(1000)
+                    countdown--
+                }
+            }
+        }
+
         AlertDialog(
             onDismissRequest = { if (!deleting) showDeleteConfirm = false },
-            title = { Text("Delete account?") },
-            text = { Text("This cannot be undone. Your account and profile data will be permanently removed.") },
-            confirmButton = {
-                TextButton(
-                    enabled = !deleting,
-                    onClick = {
-                        deleting = true
-                        ArticleApi.deleteMyAccount(
-                            context = context,
-                            onSuccess = {
-                                deleting = false
-                                showDeleteConfirm = false
-                                UserStore.signOut(context)
-                                onAccountDeleted()
-                            },
-                            onError = { err ->
-                                deleting = false
-                                showDeleteConfirm = false
-                                errorMsg = err
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        when (step) {
+                            1 -> "Step 1 of 3 · Solve Puzzle"
+                            2 -> "Step 2 of 3 · Enter Password"
+                            else -> "Step 3 of 3 · Final Confirmation"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    LinearProgressIndicator(
+                        progress = { step / 3f },
+                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)),
+                        color = Color(0xFFDC2626)
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when (step) {
+                        1 -> {
+                            Text(
+                                "To prevent accidental deletion, solve this quick challenge first:",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (isMultiply) "$a × $b = ?" else "$a + $b = ?",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                IconButton(onClick = {
+                                    isMultiply = !isMultiply
+                                    if (isMultiply) {
+                                        a = Random.nextInt(3, 12)
+                                        b = Random.nextInt(3, 9)
+                                    } else {
+                                        a = Random.nextInt(12, 39)
+                                        b = Random.nextInt(6, 19)
+                                    }
+                                    puzzleInput = ""
+                                }) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = "New puzzle")
+                                }
                             }
-                        )
+                            OutlinedTextField(
+                                value = puzzleInput,
+                                onValueChange = { puzzleInput = it.filter { ch -> ch.isDigit() }.take(5) },
+                                label = { Text("Your answer") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        2 -> {
+                            Text(
+                                "Enter your account password to confirm ownership.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = password,
+                                onValueChange = { password = it; deleteErr = null },
+                                label = { Text("Account password") },
+                                singleLine = true,
+                                visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
+                                trailingIcon = {
+                                    IconButton(onClick = { showPass = !showPass }) {
+                                        Icon(
+                                            if (showPass) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                            contentDescription = "Toggle password"
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        else -> {
+                            Text(
+                                "This action is permanent and cannot be undone. All your data will be removed.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (expectedUsername.isNotBlank()) {
+                                OutlinedTextField(
+                                    value = confirmHandle,
+                                    onValueChange = { confirmHandle = it; deleteErr = null },
+                                    label = { Text("Type @$expectedUsername to confirm") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (deleteErr != null) {
+                                Text(deleteErr ?: "", color = Color(0xFFDC2626), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
-                ) {
-                    Text(if (deleting) "Deleting..." else "Delete Forever", color = Color(0xFFDC2626))
+                }
+            },
+            confirmButton = {
+                when (step) {
+                    1 -> TextButton(
+                        enabled = puzzleInput.toIntOrNull() == expectedAnswer,
+                        onClick = { step = 2 }
+                    ) { Text("Next") }
+                    2 -> TextButton(
+                        enabled = password.length >= 4,
+                        onClick = { step = 3 }
+                    ) { Text("Next") }
+                    else -> {
+                        val handleOk = expectedUsername.isBlank() ||
+                            confirmHandle.trim().removePrefix("@").equals(expectedUsername, ignoreCase = true)
+                        Button(
+                            enabled = !deleting && countdown == 0 && handleOk,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                            onClick = {
+                                deleting = true
+                                deleteErr = null
+                                ArticleApi.deleteMyAccount(
+                                    context = context,
+                                    password = password,
+                                    onSuccess = {
+                                        deleting = false
+                                        showDeleteConfirm = false
+                                        UserStore.signOut(context)
+                                        onAccountDeleted()
+                                    },
+                                    onError = { err ->
+                                        deleting = false
+                                        deleteErr = err
+                                    }
+                                )
+                            }
+                        ) {
+                            Text(
+                                when {
+                                    deleting -> "Deleting..."
+                                    countdown > 0 -> "Wait ${countdown}s"
+                                    else -> "Delete Permanently"
+                                }
+                            )
+                        }
+                    }
                 }
             },
             dismissButton = {
-                TextButton(enabled = !deleting, onClick = { showDeleteConfirm = false }) {
-                    Text("Cancel")
-                }
+                TextButton(
+                    enabled = !deleting,
+                    onClick = {
+                        if (step > 1) step-- else showDeleteConfirm = false
+                    }
+                ) { Text(if (step > 1) "Back" else "Cancel") }
             }
         )
     }

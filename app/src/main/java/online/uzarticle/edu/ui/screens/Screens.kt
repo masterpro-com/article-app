@@ -141,6 +141,21 @@ import androidx.compose.material3.Slider
 import androidx.compose.ui.viewinterop.AndroidView
 import android.widget.VideoView
 import android.widget.MediaController
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.input.pointer.pointerInput
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.DownloadStore
@@ -350,6 +365,7 @@ fun ArticlesScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArticleReaderScreen(
     article: ArticleItem,
@@ -371,6 +387,34 @@ fun ArticleReaderScreen(
         fullText.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     }
     val readMinutes = remember(wordCount) { maxOf(1, (wordCount + 199) / 200) }
+    val paragraphs = remember(fullText) {
+        val raw = fullText.split(Regex("\\n+")).map { it.trim() }.filter { it.isNotBlank() }
+        if (raw.isEmpty()) listOf(fullText) else raw
+    }
+    val scrollState = rememberScrollState()
+    val readProgress by animateFloatAsState(
+        targetValue = if (scrollState.maxValue > 0) (scrollState.value.toFloat() / scrollState.maxValue.toFloat()).coerceIn(0f, 1f) else 0f,
+        animationSpec = tween(120),
+        label = "readProgress"
+    )
+    var selectedParaIdx by remember(article.id) { mutableStateOf<Int?>(null) }
+    var showQuickSheet by remember(article.id) { mutableStateOf(false) }
+    var sheetMode by remember(article.id) { mutableStateOf("menu") }
+    var summaryText by remember(article.id) { mutableStateOf<String?>(null) }
+    var summaryLoading by remember(article.id) { mutableStateOf(false) }
+    var summaryError by remember(article.id) { mutableStateOf<String?>(null) }
+    var pulseTrigger by remember { mutableStateOf(0) }
+    val contentScale by animateFloatAsState(
+        targetValue = if (pulseTrigger > 0) 0.992f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "doubleTapPulse"
+    )
+    LaunchedEffect(pulseTrigger) {
+        if (pulseTrigger > 0) {
+            delay(130)
+            pulseTrigger = 0
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -423,10 +467,27 @@ fun ArticleReaderScreen(
             }
         }
 
+        LinearProgressIndicator(
+            progress = { readProgress },
+            modifier = Modifier.fillMaxWidth().height(3.dp),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .scale(contentScale)
+                .verticalScroll(scrollState)
+                .pointerInput(article.id) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            pulseTrigger++
+                            sheetMode = "menu"
+                            showQuickSheet = true
+                        }
+                    )
+                }
                 .padding(18.dp)
         ) {
             Text(article.level.uppercase(), color = BrandEmerald, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -500,10 +561,124 @@ fun ArticleReaderScreen(
                         }
                     }
                     Text(
-                        text = fullText,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = readerFontSp.sp),
-                        lineHeight = (readerFontSp * 1.6f).sp
+                        text = "Tap a paragraph to highlight • Double-tap for quick menu",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                        modifier = Modifier.padding(bottom = 10.dp)
                     )
+                    paragraphs.forEachIndexed { idx, para ->
+                        val matchedHl = highlights.firstOrNull { it.text.trim() == para.trim() }
+                        val targetBg = when (matchedHl?.colorKey) {
+                            "yellow" -> Color(0xFFF59E0B).copy(alpha = 0.18f)
+                            "blue" -> BrandBlue.copy(alpha = 0.16f)
+                            "green" -> BrandEmerald.copy(alpha = 0.16f)
+                            else -> if (selectedParaIdx == idx) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent
+                        }
+                        val accentBar = when (matchedHl?.colorKey) {
+                            "yellow" -> Color(0xFFF59E0B)
+                            "blue" -> BrandBlue
+                            "green" -> BrandEmerald
+                            else -> Color.Transparent
+                        }
+                        val animBg by animateColorAsState(targetBg, animationSpec = tween(220), label = "hlBg_$idx")
+                        val animBar by animateColorAsState(accentBar, animationSpec = tween(220), label = "hlBar_$idx")
+
+                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(animBg)
+                                    .clickable {
+                                        selectedParaIdx = if (selectedParaIdx == idx) null else idx
+                                    }
+                                    .padding(
+                                        vertical = if (matchedHl != null || selectedParaIdx == idx) 8.dp else 2.dp,
+                                        horizontal = if (matchedHl != null || selectedParaIdx == idx) 8.dp else 0.dp
+                                    ),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                if (matchedHl != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(3.5.dp)
+                                            .height(24.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(animBar)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(
+                                    text = para,
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = readerFontSp.sp),
+                                    lineHeight = (readerFontSp * 1.6f).sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            AnimatedVisibility(
+                                visible = selectedParaIdx == idx,
+                                enter = fadeIn(tween(160)) + expandVertically(tween(160)),
+                                exit = fadeOut(tween(120)) + shrinkVertically(tween(120))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .padding(top = 6.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    listOf(
+                                        "yellow" to Color(0xFFF59E0B),
+                                        "blue" to BrandBlue,
+                                        "green" to BrandEmerald
+                                    ).forEach { (key, col) ->
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(col)
+                                                .border(
+                                                    width = if (matchedHl?.colorKey == key) 2.dp else 0.dp,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    shape = CircleShape
+                                                )
+                                                .clickable {
+                                                    if (matchedHl != null) UserStore.deleteHighlight(context, matchedHl.id)
+                                                    UserStore.addHighlight(context, article.id, para, key)
+                                                    highlights = UserStore.getHighlights(context, article.id)
+                                                    selectedParaIdx = null
+                                                }
+                                        )
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    Icon(
+                                        Icons.Rounded.ContentCopy,
+                                        contentDescription = "Copy",
+                                        modifier = Modifier.size(18.dp).clickable {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("Paragraph", para))
+                                            Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                                            selectedParaIdx = null
+                                        }
+                                    )
+                                    if (matchedHl != null) {
+                                        Icon(
+                                            Icons.Rounded.Delete,
+                                            contentDescription = "Remove highlight",
+                                            tint = Color(0xFFDC2626),
+                                            modifier = Modifier.size(18.dp).clickable {
+                                                UserStore.deleteHighlight(context, matchedHl.id)
+                                                highlights = UserStore.getHighlights(context, article.id)
+                                                selectedParaIdx = null
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -575,6 +750,167 @@ fun ArticleReaderScreen(
             }
         }
     }
+
+        if (showQuickSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showQuickSheet = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (sheetMode == "summary") {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text("AI Summary", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
+                        when {
+                            summaryLoading -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                                    Text("Summarizing article...", style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                            summaryText != null -> {
+                                Card(
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                                ) {
+                                    Text(
+                                        text = summaryText ?: "",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        lineHeight = 22.sp,
+                                        modifier = Modifier.padding(14.dp)
+                                    )
+                                }
+                            }
+                            summaryError != null -> {
+                                Text(
+                                    text = summaryError ?: "",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { sheetMode = "menu" }) { Text("Back") }
+                            if (!summaryText.isNullOrBlank()) {
+                                TextButton(onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("AI Summary", summaryText))
+                                    Toast.makeText(context, "Summary copied", Toast.LENGTH_SHORT).show()
+                                }) { Text("Copy") }
+                            }
+                        }
+                    } else {
+                        Text("Quick Actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                sheetMode = "summary"
+                                if (summaryText == null && !summaryLoading) {
+                                    summaryLoading = true
+                                    summaryError = null
+                                    ArticleApi.summarizeArticle(
+                                        context = context,
+                                        title = article.title,
+                                        body = fullText,
+                                        onSuccess = { res ->
+                                            summaryLoading = false
+                                            summaryText = res
+                                        },
+                                        onError = { err ->
+                                            summaryLoading = false
+                                            summaryError = err
+                                        }
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        ) {
+                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("AI Summary", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    Text("Key points from this article", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    val targetIdx = selectedParaIdx ?: 0
+                                    val targetPara = paragraphs.getOrNull(targetIdx) ?: ""
+                                    if (targetPara.isNotBlank()) {
+                                        UserStore.addHighlight(context, article.id, targetPara, hlColor)
+                                        highlights = UserStore.getHighlights(context, article.id)
+                                        Toast.makeText(context, "Highlighted", Toast.LENGTH_SHORT).show()
+                                    }
+                                    showQuickSheet = false
+                                }
+                            ) {
+                                Icon(Icons.Rounded.Highlight, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Highlight")
+                            }
+                            OutlinedButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText(article.title, fullText))
+                                    Toast.makeText(context, "Article copied", Toast.LENGTH_SHORT).show()
+                                    showQuickSheet = false
+                                }
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Copy")
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    val nowSaved = UserStore.toggleBookmark(context, "art_${article.id}")
+                                    saved = nowSaved
+                                    Toast.makeText(context, if (nowSaved) "Saved offline" else "Removed", Toast.LENGTH_SHORT).show()
+                                    showQuickSheet = false
+                                }
+                            ) {
+                                Icon(if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (saved) "Saved" else "Save")
+                            }
+                            OutlinedButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, article.title)
+                                        putExtra(Intent.EXTRA_TEXT, article.title)
+                                    }
+                                    context.startActivity(Intent.createChooser(share, "Share Article"))
+                                    showQuickSheet = false
+                                }
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Share")
+                            }
+                        }
+                    }
+                }
+            }
+        }
 }
 
 @Composable
@@ -1239,6 +1575,7 @@ fun SettingsScreen(
     var biometricEnabled by remember { mutableStateOf(UserStore.isBiometricEnabled(context)) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showSecurityDialog by remember { mutableStateOf(false) }
+    var showDocsSummary by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showPremiumDialog by remember { mutableStateOf(false) }
     val isVerified = remember { UserStore.isVerified(context) }
@@ -1441,21 +1778,19 @@ fun SettingsScreen(
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 SettingsGroupRow(
-                    icon = Icons.Rounded.Language,
-                    badgeColor = Color(0xFF0284C7),
-                    title = "Manage Account Online",
-                    subtitle = "myaccount.uzarticle.online · Delete & privacy",
-                    onClick = {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://myaccount.uzarticle.online/#token=" + Uri.encode(UserStore.getToken(context))))) }
-                    }
-                )
-                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                SettingsGroupRow(
                     icon = Icons.Rounded.Lock,
                     badgeColor = Color(0xFF16A34A),
                     title = "Security & Devices",
-                    subtitle = if (biometricEnabled) "Email & password · App lock ON" else "Email & password · App lock OFF",
+                    subtitle = if (biometricEnabled) "App lock ON · Delete account" else "App lock OFF · Delete account",
                     onClick = { showSecurityDialog = true }
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                SettingsGroupRow(
+                    icon = Icons.Rounded.Description,
+                    badgeColor = Color(0xFF0284C7),
+                    title = "Guide & Privacy",
+                    subtitle = "Short summary & full policy",
+                    onClick = { showDocsSummary = true }
                 )
             }
         }
@@ -1766,6 +2101,41 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showPremiumDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showDocsSummary) {
+        AlertDialog(
+            onDismissRequest = { showDocsSummary = false },
+            title = { Text("Guide & Privacy", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Summary",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        "• Your account, saved articles, and highlights stay synced securely.\n" +
+                            "• You can permanently delete your account inside Security & Devices at any time.\n" +
+                            "• We do not sell your personal information.",
+                        style = MaterialTheme.typography.bodySmall,
+                        lineHeight = 19.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDocsSummary = false
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://uzarticle.online")))
+                    }
+                }) { Text("Batafsil") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDocsSummary = false }) { Text("Close") }
             }
         )
     }

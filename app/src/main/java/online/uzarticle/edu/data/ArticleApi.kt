@@ -971,6 +971,7 @@ object ArticleApi {
 
     fun deleteMyAccount(
         context: Context,
+        password: String = "",
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
@@ -982,14 +983,74 @@ object ArticleApi {
                 conn = (URL("$BASE_URL/v1/me").openConnection() as HttpURLConnection).apply {
                     requestMethod = "DELETE"
                     setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Content-Type", "application/json")
                     connectTimeout = 10_000
                     readTimeout = 12_000
+                    if (password.isNotBlank()) {
+                        doOutput = true
+                    }
+                }
+                if (password.isNotBlank()) {
+                    val payload = JSONObject().apply { put("password", password) }.toString()
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 }
                 val code = conn.responseCode
-                if (code in 200..299) main.post { onSuccess() }
-                else main.post { onError("Account deletion failed (HTTP $code)") }
+                if (code in 200..299) {
+                    main.post { onSuccess() }
+                } else {
+                    val errText = runCatching {
+                        val s = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+                        JSONObject(s).optString("error", "")
+                    }.getOrDefault("")
+                    val msg = if (errText.isNotBlank()) errText else "Could not delete account. Please check your password."
+                    main.post { onError(msg) }
+                }
             } catch (e: Exception) {
                 main.post { onError(e.message ?: "Network error") }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    fun summarizeArticle(
+        context: Context,
+        title: String,
+        body: String,
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val token = UserStore.getToken(context)
+        exec.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$BASE_URL/v1/ai/summarize").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    if (token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
+                }
+                val payload = JSONObject().apply {
+                    put("title", title.take(240))
+                    put("body", body.take(8000))
+                }.toString()
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val raw = runCatching {
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    stream?.bufferedReader()?.readText().orEmpty()
+                }.getOrDefault("")
+                if (code in 200..299) {
+                    val summary = JSONObject(raw).optString("summary", "").trim()
+                    if (summary.isNotBlank()) main.post { onSuccess(summary) }
+                    else main.post { onError("Summary is not available right now.") }
+                } else {
+                    main.post { onError("Summary is not available right now. Please try again later.") }
+                }
+            } catch (_: Exception) {
+                main.post { onError("Could not load summary right now. Please check your connection.") }
             } finally {
                 conn?.disconnect()
             }
