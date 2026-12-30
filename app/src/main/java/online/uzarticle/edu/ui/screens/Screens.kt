@@ -365,6 +365,12 @@ fun ArticleReaderScreen(
     var highlights by remember(article.id) { mutableStateOf(UserStore.getHighlights(context, article.id)) }
     var hlInput by remember { mutableStateOf("") }
     var hlColor by remember { mutableStateOf("yellow") }
+    var readerFontSp by remember { mutableStateOf(UserStore.getReaderFontSize(context)) }
+    val fullText = if (article.body.isNotBlank()) article.body else article.excerpt
+    val wordCount = remember(fullText) {
+        fullText.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+    }
+    val readMinutes = remember(wordCount) { maxOf(1, (wordCount + 199) / 200) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -429,14 +435,74 @@ fun ArticleReaderScreen(
                 Column {
                     Text(article.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    if (article.createdAt.isNotBlank()) {
-                        Text(article.createdAt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "$readMinutes min read • $wordCount words",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium
+                            )
+                            if (article.createdAt.isNotBlank()) {
+                                Text(
+                                    text = article.createdAt,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "A-",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (readerFontSp > 13) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = readerFontSp > 13) {
+                                        val next = (readerFontSp - 1).coerceIn(13, 24)
+                                        readerFontSp = next
+                                        UserStore.setReaderFontSize(context, next)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                            Text(
+                                text = "${readerFontSp}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "A+",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (readerFontSp < 24) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = readerFontSp < 24) {
+                                        val next = (readerFontSp + 1).coerceIn(13, 24)
+                                        readerFontSp = next
+                                        UserStore.setReaderFontSize(context, next)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                     Text(
-                        text = if (article.body.isNotBlank()) article.body else article.excerpt,
-                        style = MaterialTheme.typography.bodyLarge,
-                        lineHeight = 26.sp
+                        text = fullText,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = readerFontSp.sp),
+                        lineHeight = (readerFontSp * 1.6f).sp
                     )
                 }
             }

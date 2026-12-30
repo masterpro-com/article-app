@@ -292,4 +292,13 @@ object UserStore {
         }
         prefs(ctx).edit().putString(KEY_HIGHLIGHTS, arr.toString()).apply()
     }
+
+    private const val KEY_READER_FONT_SP = "reader_font_sp"
+
+    fun getReaderFontSize(ctx: Context): Int =
+        prefs(ctx).getInt(KEY_READER_FONT_SP, 16).coerceIn(13, 24)
+
+    fun setReaderFontSize(ctx: Context, sizeSp: Int) {
+        prefs(ctx).edit().putInt(KEY_READER_FONT_SP, sizeSp.coerceIn(13, 24)).apply()
+    }
 }
