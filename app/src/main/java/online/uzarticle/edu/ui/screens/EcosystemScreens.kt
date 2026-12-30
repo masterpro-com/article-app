@@ -125,14 +125,43 @@ fun EditProfileScreen(
     ) { uri: Uri? ->
         if (uri != null) {
             runCatching {
-                val dest = File(context.filesDir, "profile_avatar.jpg")
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    dest.outputStream().use { output -> input.copyTo(output) }
-                }
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("Empty photo")
+                val rawBmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    ?: throw IllegalStateException("Invalid image")
+                val maxSide = 512f
+                val scale = minOf(maxSide / rawBmp.width, maxSide / rawBmp.height, 1f)
+                val scaled = if (scale < 1f) {
+                    android.graphics.Bitmap.createScaledBitmap(
+                        rawBmp,
+                        (rawBmp.width * scale).toInt().coerceAtLeast(1),
+                        (rawBmp.height * scale).toInt().coerceAtLeast(1),
+                        true
+                    )
+                } else rawBmp
+                val out = java.io.ByteArrayOutputStream()
+                scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out)
+                val jpegBytes = out.toByteArray()
+                val dest = File(context.filesDir, "profile_avatar_${System.currentTimeMillis()}.jpg")
+                dest.writeBytes(jpegBytes)
                 val localUri = dest.toURI().toString()
                 avatarUrl = localUri
                 UserStore.setAvatarUrl(context, localUri)
-                Toast.makeText(context, "Photo selected from gallery", Toast.LENGTH_SHORT).show()
+                saving = true
+                ArticleApi.uploadAvatar(
+                    context = context,
+                    jpegBytes = jpegBytes,
+                    onSuccess = { remoteUrl ->
+                        saving = false
+                        avatarUrl = remoteUrl
+                        UserStore.setAvatarUrl(context, remoteUrl)
+                        Toast.makeText(context, "Profile photo updated", Toast.LENGTH_SHORT).show()
+                    },
+                    onError = { err ->
+                        saving = false
+                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                    }
+                )
             }.onFailure {
                 Toast.makeText(context, "Could not load photo", Toast.LENGTH_SHORT).show()
             }

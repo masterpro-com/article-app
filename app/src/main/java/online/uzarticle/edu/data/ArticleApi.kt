@@ -995,4 +995,46 @@ object ArticleApi {
             }
         }
     }
+
+    fun uploadAvatar(
+        context: Context,
+        jpegBytes: ByteArray,
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val token = UserStore.getToken(context)
+        if (token.isBlank()) {
+            onError("Please sign in first.")
+            return
+        }
+        exec.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$BASE_URL/v1/me/avatar").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Content-Type", "image/jpeg")
+                    connectTimeout = 15_000
+                    readTimeout = 25_000
+                }
+                conn.outputStream.use { it.write(jpegBytes) }
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code in 200..299) {
+                    val url = JSONObject(body).optString("avatar_url", "")
+                    if (url.isNotBlank()) main.post { onSuccess(url) }
+                    else main.post { onError("Upload failed.") }
+                } else {
+                    val msg = runCatching { JSONObject(body).optString("error") }.getOrNull().orEmpty()
+                    main.post { onError(msg.ifBlank { "Upload failed (HTTP $code)" }) }
+                }
+            } catch (e: Exception) {
+                main.post { onError(e.message ?: "Network error") }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
 }
