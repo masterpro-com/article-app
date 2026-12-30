@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +77,9 @@ fun UniversalExplainSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val isDark = isSystemInDarkTheme()
+    val strongFg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val mutedFg = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
     var noteInput by remember { mutableStateOf("") }
     var aiAnswer by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -152,7 +156,8 @@ fun UniversalExplainSheet(
                     Text(
                         text = "AI Summary",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold,
+                        color = strongFg
                     )
                     Text(
                         text = "Summary, highlight & notes",
@@ -173,7 +178,8 @@ fun UniversalExplainSheet(
                         text = if (selectedText.isNotBlank()) selectedText else title,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        color = strongFg
                     )
                 }
             }
@@ -237,7 +243,8 @@ fun UniversalExplainSheet(
                             Text(
                                 text = ans,
                                 style = MaterialTheme.typography.bodyMedium,
-                                lineHeight = 22.sp
+                                lineHeight = 22.sp,
+                                color = strongFg
                             )
                         }
                     }
@@ -245,7 +252,7 @@ fun UniversalExplainSheet(
                         Text(
                             text = err,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = mutedFg
                         )
                     }
                     else -> Spacer(Modifier.height(4.dp))

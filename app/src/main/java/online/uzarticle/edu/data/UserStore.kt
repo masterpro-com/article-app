@@ -301,4 +301,13 @@ object UserStore {
     fun setReaderFontSize(ctx: Context, sizeSp: Int) {
         prefs(ctx).edit().putInt(KEY_READER_FONT_SP, sizeSp.coerceIn(13, 24)).apply()
     }
+
+    private const val KEY_ONBOARDING_SEEN = "onboarding_seen"
+
+    fun hasSeenOnboarding(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_ONBOARDING_SEEN, false)
+
+    fun setSeenOnboarding(ctx: Context) {
+        prefs(ctx).edit().putBoolean(KEY_ONBOARDING_SEEN, true).apply()
+    }
 }

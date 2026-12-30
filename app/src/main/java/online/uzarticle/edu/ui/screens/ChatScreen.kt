@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -566,7 +570,36 @@ private fun ChatRoomConversationScreen(
         }
 
         // Messages area
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        val patternColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .drawBehind {
+                    val step = 64.dp.toPx()
+                    val rSmall = 3.dp.toPx()
+                    val dSize = 9.dp.toPx()
+                    var rowIdx = 0
+                    var y = 0f
+                    while (y < size.height + step) {
+                        var x = if (rowIdx % 2 == 0) 0f else step / 2f
+                        while (x < size.width + step) {
+                            drawCircle(color = patternColor, radius = rSmall, center = Offset(x, y))
+                            val p = Path().apply {
+                                moveTo(x + step * 0.5f, y + step * 0.25f - dSize)
+                                lineTo(x + step * 0.5f + dSize, y + step * 0.25f)
+                                lineTo(x + step * 0.5f, y + step * 0.25f + dSize)
+                                lineTo(x + step * 0.5f - dSize, y + step * 0.25f)
+                                close()
+                            }
+                            drawPath(path = p, color = patternColor, style = Stroke(width = 1.2.dp.toPx()))
+                            x += step
+                        }
+                        y += step
+                        rowIdx++
+                    }
+                }
+        ) {
             when {
                 loading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

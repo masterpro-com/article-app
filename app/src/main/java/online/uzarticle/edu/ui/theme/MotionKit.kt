@@ -62,15 +62,15 @@ fun Modifier.iosGlassSurface(
     val fillBrush = if (isDark) {
         Brush.verticalGradient(
             listOf(
-                Color(0xFF20293D).copy(alpha = 0.84f),
-                Color(0xFF141B29).copy(alpha = 0.88f)
+                Color(0xFF1A2234).copy(alpha = 0.94f),
+                Color(0xFF0F172A).copy(alpha = 0.96f)
             )
         )
     } else {
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = 0.88f),
-                Color(0xFFF3F6FC).copy(alpha = 0.78f)
+                Color.White.copy(alpha = 0.96f),
+                Color(0xFFF1F5F9).copy(alpha = 0.93f)
             )
         )
     }

@@ -1145,6 +1145,17 @@ fun MediaDetailScreen(
     var playInlineVideo by remember(item.id) { mutableStateOf(false) }
     var subLang by remember(item.id) { mutableStateOf("en") }
     var subLines by remember(item.id, subLang) { mutableStateOf(MediaSubtitleGenerator.loadCached(context, item.id, subLang)) }
+    var inlineVideoRef by remember { mutableStateOf<VideoView?>(null) }
+    var inlineVideoPosMs by remember { mutableStateOf(0L) }
+    LaunchedEffect(playInlineVideo, inlineVideoRef) {
+        while (playInlineVideo && inlineVideoRef != null) {
+            val v = inlineVideoRef
+            if (v != null && v.isPlaying) {
+                inlineVideoPosMs = v.currentPosition.toLong()
+            }
+            delay(250)
+        }
+    }
     var subGenerating by remember(item.id) { mutableStateOf(false) }
     var subProgress by remember(item.id) { mutableStateOf(0) }
     var subError by remember(item.id) { mutableStateOf<String?>(null) }
@@ -1192,6 +1203,7 @@ fun MediaDetailScreen(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         VideoView(ctx).apply {
+                            inlineVideoRef = this
                             val mc = MediaController(ctx)
                             mc.setAnchorView(this)
                             setMediaController(mc)
@@ -1203,6 +1215,25 @@ fun MediaDetailScreen(
                         }
                     }
                 )
+                val liveCc = subLines.lastOrNull { it.startMs <= inlineVideoPosMs }?.text?.trim().orEmpty()
+                if (liveCc.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 14.dp, vertical = 14.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = liveCc,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2
+                        )
+                    }
+                }
             } else {
                 if (item.thumbnailUrl.isNotBlank()) {
                     AsyncImage(

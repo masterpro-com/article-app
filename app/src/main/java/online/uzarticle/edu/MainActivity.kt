@@ -104,6 +104,7 @@ import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.screens.ArticleReaderScreen
 import online.uzarticle.edu.ui.screens.ArticlesScreen
 import online.uzarticle.edu.ui.screens.AuthGateScreen
+import online.uzarticle.edu.ui.screens.OnboardingScreen
 import online.uzarticle.edu.ui.screens.ChatScreen
 import online.uzarticle.edu.ui.screens.DataStorageScreen
 import online.uzarticle.edu.ui.screens.FlashcardsScreen
@@ -214,8 +215,16 @@ class MainActivity : FragmentActivity() {
                 }
             }
             if (unlocked) {
+                var onboardingDone by remember { mutableStateOf(UserStore.hasSeenOnboarding(this@MainActivity)) }
                 val signedIn = authEpoch.value >= 0 && UserStore.getToken(this@MainActivity).isNotBlank()
-                if (signedIn) {
+                if (!onboardingDone) {
+                    ArticleEduTheme {
+                        OnboardingScreen(onFinish = {
+                            UserStore.setSeenOnboarding(this@MainActivity)
+                            onboardingDone = true
+                        })
+                    }
+                } else if (signedIn) {
                     ArticleEduApp(
                         biometricAvailable = bioAvailable,
                         onSignedOut = { authEpoch.value += 1 }
@@ -342,6 +351,10 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
             gesturesEnabled = !showDetail,
             drawerContent = {
                 AppDrawerContent(
+                    isDarkMode = themeMode == ThemeMode.DARK,
+                    onToggleDarkMode = {
+                        themeMode = if (themeMode == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK
+                    },
                     pdfEnabled = remoteConfig.flags.pdfEnabled,
                     walletEnabled = remoteConfig.flags.walletEnabled,
                     onOpenEditProfile = { drawerScope.launch { drawerState.close() }; showEditProfile = true },
