@@ -310,4 +310,57 @@ object UserStore {
     fun setSeenOnboarding(ctx: Context) {
         prefs(ctx).edit().putBoolean(KEY_ONBOARDING_SEEN, true).apply()
     }
+
+    private const val KEY_READ_TODAY_DATE = "read_today_date"
+    private const val KEY_READ_TODAY_COUNT = "read_today_count"
+    private const val KEY_STREAK_COUNT = "streak_count"
+    private const val KEY_SAVED_VOCAB = "saved_vocab_list"
+
+    fun todayIso(): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
+    fun getReadTodayCount(ctx: Context): Int {
+        val d = prefs(ctx).getString(KEY_READ_TODAY_DATE, "") ?: ""
+        return if (d == todayIso()) prefs(ctx).getInt(KEY_READ_TODAY_COUNT, 0) else 0
+    }
+
+    fun getStreakCount(ctx: Context): Int = prefs(ctx).getInt(KEY_STREAK_COUNT, 0)
+
+    fun markArticleReadToday(ctx: Context) {
+        val p = prefs(ctx)
+        val today = todayIso()
+        val last = p.getString(KEY_READ_TODAY_DATE, "") ?: ""
+        val count = if (last == today) p.getInt(KEY_READ_TODAY_COUNT, 0) + 1 else 1
+        var streak = p.getInt(KEY_STREAK_COUNT, 0)
+        if (last != today) {
+            streak = if (last.isNotBlank()) streak + 1 else 1
+        }
+        p.edit()
+            .putString(KEY_READ_TODAY_DATE, today)
+            .putInt(KEY_READ_TODAY_COUNT, count)
+            .putInt(KEY_STREAK_COUNT, streak)
+            .apply()
+    }
+
+    fun saveVocabWord(ctx: Context, word: String, note: String = "") {
+        val clean = word.trim()
+        if (clean.isEmpty()) return
+        val p = prefs(ctx)
+        val arr = runCatching { JSONArray(p.getString(KEY_SAVED_VOCAB, "[]") ?: "[]") }.getOrDefault(JSONArray())
+        val obj = JSONObject().apply {
+            put("word", clean.take(120))
+            put("note", note.trim().take(240))
+            put("at", todayIso())
+        }
+        val next = JSONArray()
+        next.put(obj)
+        for (i in 0 until arr.length()) {
+            val prev = arr.optJSONObject(i) ?: continue
+            if (!prev.optString("word").equals(clean, ignoreCase = true)) next.put(prev)
+            if (next.length() >= 100) break
+        }
+        p.edit().putString(KEY_SAVED_VOCAB, next.toString()).apply()
+    }
+
+    fun getSavedVocabCount(ctx: Context): Int =
+        runCatching { JSONArray(prefs(ctx).getString(KEY_SAVED_VOCAB, "[]") ?: "[]").length() }.getOrDefault(0)
 }

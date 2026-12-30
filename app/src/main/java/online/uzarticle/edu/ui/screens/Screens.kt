@@ -161,6 +161,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AssistChip
+import online.uzarticle.edu.data.StudyReminder
+import online.uzarticle.edu.ui.theme.iosGlassSurface
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.DownloadStore
@@ -384,6 +388,7 @@ fun ArticleReaderScreen(
     var playSaveTrigger by remember(article.id) { mutableStateOf(0) }
 
     var highlights by remember(article.id) { mutableStateOf(UserStore.getHighlights(context, article.id)) }
+    LaunchedEffect(article.id) { UserStore.markArticleReadToday(context) }
     var hlInput by remember { mutableStateOf("") }
     var hlColor by remember { mutableStateOf("yellow") }
     var readerFontSp by remember { mutableStateOf(UserStore.getReaderFontSize(context)) }
@@ -1907,6 +1912,44 @@ fun SettingsScreen(
         }
 
         // ── PREFERENCES ───────────────────────────────────────────────────
+        item(key = "sec_daily_reminder") {
+            var reminderOn by remember { mutableStateOf(StudyReminder.isEnabled(context)) }
+            SettingsGroup(label = "STUDY") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFF59E0B).copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Daily Reminder", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        Text(
+                            if (reminderOn) "Every day at 20:00 · ${UserStore.getStreakCount(context)} day streak" else "Off · Stay consistent daily",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = reminderOn,
+                        onCheckedChange = { checked ->
+                            reminderOn = checked
+                            StudyReminder.setEnabled(context, checked)
+                        }
+                    )
+                }
+            }
+        }
+
         item(key = "sec_prefs") {
             SettingsGroup(label = "PREFERENCES") {
                 SettingsGroupRow(

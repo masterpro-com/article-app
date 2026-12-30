@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import online.uzarticle.edu.data.ArticleApi
+import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.BrandEmerald
 import online.uzarticle.edu.ui.theme.IosShimmerLines
@@ -294,6 +296,17 @@ fun UniversalExplainSheet(
                         }
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                }
+                if (selectedText.isNotBlank() && selectedText.length <= 100) {
+                    OutlinedButton(
+                        shape = RoundedCornerShape(14.dp),
+                        onClick = {
+                            UserStore.saveVocabWord(context, selectedText, aiAnswer ?: "")
+                            Toast.makeText(context, "Saved to Vocabulary", Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
+                        Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save word", modifier = Modifier.size(16.dp))
                     }
                 }
                 TextButton(onClick = onDismiss) { Text("Close") }
