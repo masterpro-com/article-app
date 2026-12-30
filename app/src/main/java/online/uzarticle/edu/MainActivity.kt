@@ -124,7 +124,7 @@ import online.uzarticle.edu.ui.screens.VocabularyScreen
 import online.uzarticle.edu.ui.screens.PdfLibraryScreen
 import online.uzarticle.edu.ui.screens.SavedScreen
 import online.uzarticle.edu.ui.screens.SettingsScreen
-import online.uzarticle.edu.ui.screens.SpeakingScreen
+import online.uzarticle.edu.ui.screens.SpeakingTinyAsrScreen
 import online.uzarticle.edu.ui.theme.ArticleEduTheme
 import online.uzarticle.edu.ui.theme.ThemeMode
 
@@ -512,7 +512,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                         key == "storage" ->
                             DataStorageScreen(onBack = { showDataStorage = false }, onCacheCleared = { loadAll() })
                         key == "speaking" ->
-                            SpeakingScreen(onBack = { showSpeaking = false })
+                            SpeakingTinyAsrScreen(onBack = { showSpeaking = false })
                         key == "grammar" -> GrammarScreen(onBack = { showGrammar = false })
                         key == "listening" -> ListeningScreen(onBack = { showListening = false })
                         key == "cards" -> FlashcardsScreen(onBack = { showCards = false })

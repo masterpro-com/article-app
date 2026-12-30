@@ -21,6 +21,47 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Set up Android NDK & CMake
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'ndk;26.3.11579264 cmake;3.22.1'
+
+      - name: Set up Rust for Android arm64-v8a
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo & TinyASR build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/
+            ~/.cargo/git/
+            /tmp/tinyasr/target
+          key: tinyasr-arm64-${{ runner.os }}-v1
+
+      - name: Install cargo-ndk
+        run: which cargo-ndk || cargo install cargo-ndk --locked
+
+      - name: Build libtinyasr.a & Bundle en-ru-uk Model
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.3.11579264
+        run: |
+          if [ ! -d /tmp/tinyasr ]; then
+            git clone --depth 1 https://github.com/dkaraush/tinyasr.git /tmp/tinyasr
+          fi
+          cd /tmp/tinyasr
+          cargo ndk -t arm64-v8a build --release --features c-api
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/cpp/prebuilt/arm64-v8a"
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/cpp/include"
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/assets/models"
+          cp target/aarch64-linux-android/release/libtinyasr.a "$GITHUB_WORKSPACE/app/src/main/cpp/prebuilt/arm64-v8a/libtinyasr.a"
+          cp include/tinyasr.h "$GITHUB_WORKSPACE/app/src/main/cpp/include/tinyasr.h"
+          gunzip -c models/en-ru-uk.tzf.gz > "$GITHUB_WORKSPACE/app/src/main/assets/models/en-ru-uk.tzf"
+          gunzip -c models/silero_vad.onnx.gz > "$GITHUB_WORKSPACE/app/src/main/assets/models/silero_vad.onnx"
+          ls -lh "$GITHUB_WORKSPACE/app/src/main/cpp/prebuilt/arm64-v8a/libtinyasr.a" "$GITHUB_WORKSPACE/app/src/main/assets/models/"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -75,7 +116,7 @@ jobs:
           tag_name: v${{ env.VERSION }}
           name: Article Edu v${{ env.VERSION }}
           body: |
-            Automated signed release build (`versionCode ${{ env.VERSION_CODE }}`).
+            Automated signed release build (`versionCode ${{ env.VERSION_CODE }}`) with bundled offline TinyASR (`en-ru-uk`).
             - Direct APK: `https://github.com/masterpro-com/article-app/releases/latest/download/Article-Edu.apk`
             - SHA-256: `${{ env.APK_SHA256 }}`
           files: Article-Edu.apk
