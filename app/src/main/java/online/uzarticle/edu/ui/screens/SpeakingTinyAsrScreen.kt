@@ -13,7 +13,15 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -35,17 +44,17 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,15 +62,20 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -113,8 +127,6 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
         }
     }
 
-    val recordThreadRef = remember { mutableStateOf<Thread?>(null) }
-
     @SuppressLint("MissingPermission")
     fun startRecording() {
         if (!modelReady || isRecording) return
@@ -122,7 +134,7 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
         isRecording = true
         partialText = ""
         val lang = selectedLang
-        val t = Thread {
+        Thread {
             val session = TinyAsrEngine.startSession(lang)
             if (session == 0L) {
                 val msg = TinyAsrEngine.lastError().ifBlank { "Could not start TinyASR session." }
@@ -157,18 +169,15 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
             }
 
             val main = android.os.Handler(android.os.Looper.getMainLooper())
-            val shortBuf = ShortArray(sr / 5) // 200ms smooth streaming chunks
+            val shortBuf = ShortArray(sr / 5)
             val floatBuf = FloatArray(shortBuf.size)
             runCatching { recorder.startRecording() }
             while (!stopFlag.get()) {
                 val n = recorder.read(shortBuf, 0, shortBuf.size)
                 if (n > 0) {
-                    for (i in 0 until n) {
-                        floatBuf[i] = shortBuf[i] / 32768f
-                    }
+                    for (i in 0 until n) floatBuf[i] = shortBuf[i] / 32768f
                     val chunk = if (n == floatBuf.size) floatBuf else floatBuf.copyOf(n)
-                    val evJson = TinyAsrEngine.pushAudio(session, chunk)
-                    val ev = TinyAsrEngine.parseEvents(evJson)
+                    val ev = TinyAsrEngine.parseEvents(TinyAsrEngine.pushAudio(session, chunk))
                     if (ev.committedAppend.isNotEmpty() || ev.partial != null) {
                         main.post {
                             if (ev.committedAppend.isNotEmpty()) {
@@ -181,8 +190,7 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                 }
             }
             runCatching { recorder.stop(); recorder.release() }
-            val finJson = TinyAsrEngine.finishSession(session)
-            val finEv = TinyAsrEngine.parseEvents(finJson)
+            val finEv = TinyAsrEngine.parseEvents(TinyAsrEngine.finishSession(session))
             TinyAsrEngine.closeSession(session)
             main.post {
                 if (finEv.replaceAll != null && finEv.replaceAll.isNotBlank()) {
@@ -194,25 +202,11 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                 partialText = ""
                 isRecording = false
             }
-        }
-        recordThreadRef.value = t
-        t.start()
+        }.start()
     }
 
-    fun stopRecording() {
-        stopFlag.set(true)
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            stopFlag.set(true)
-        }
-    }
-
-    BackHandler {
-        stopFlag.set(true)
-        onBack()
-    }
+    DisposableEffect(Unit) { onDispose { stopFlag.set(true) } }
+    BackHandler { stopFlag.set(true); onBack() }
 
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -224,76 +218,176 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
     val fullText = listOf(committedText, partialText).filter { it.isNotBlank() }.joinToString(" ").trim()
     val wordCount = if (fullText.isBlank()) 0 else fullText.split(Regex("\\s+")).size
     val wpm = if (secondsElapsed >= 3 && wordCount > 0) ((wordCount * 60f) / secondsElapsed).toInt() else 0
+    val mins = secondsElapsed / 60
+    val secs = secondsElapsed % 60
+    val formattedTime = "%d:%02d".format(mins, secs)
+
+    val pulseTransition = rememberInfiniteTransition(label = "micPulse")
+    val pulseScale by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.28f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseScale"
+    )
+    val micBgColor by animateColorAsState(
+        targetValue = when {
+            isRecording -> Color(0xFFDC2626)
+            modelReady -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.outline
+        },
+        animationSpec = tween(250),
+        label = "micBg"
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+        // Top Header with clean status pill
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            IconButton(onClick = { stopFlag.set(true); onBack() }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Speaking Practice",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (modelReady) "TinyASR Offline Engine Ready" else "On-device Speech Recognition",
-                    fontSize = 11.sp,
-                    color = if (modelReady) BrandEmerald else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { stopFlag.set(true); onBack() }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Speaking Practice",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "TinyASR · On-device English Coach",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = when {
+                        modelReady -> BrandEmerald.copy(alpha = 0.14f)
+                        isLoadingModel -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        if (isLoadingModel) {
+                            CircularProgressIndicator(modifier = Modifier.size(10.dp), strokeWidth = 1.6.dp)
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(if (modelReady) BrandEmerald else Color(0xFF94A3B8))
+                            )
+                        }
+                        Text(
+                            text = when {
+                                modelReady -> "Offline Ready"
+                                isLoadingModel -> "Loading"
+                                else -> "Unavailable"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (modelReady) BrandEmerald else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
             }
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Segmented IELTS Part Tabs
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    prompts.forEachIndexed { idx, (label, _) ->
-                        if (selectedIdx == idx) {
-                            Button(onClick = { selectedIdx = idx }, modifier = Modifier.weight(1f)) { Text(label) }
-                        } else {
-                            OutlinedButton(onClick = { selectedIdx = idx }, modifier = Modifier.weight(1f)) { Text(label) }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        prompts.forEachIndexed { idx, (label, _) ->
+                            val selected = selectedIdx == idx
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
+                                    .clickable { selectedIdx = idx }
+                                    .padding(vertical = 9.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
             }
 
+            // Prompt Card
             item {
                 Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                                        MaterialTheme.colorScheme.surface
+                                    )
+                                )
+                            )
+                            .padding(18.dp)
+                    ) {
                         Text(
-                            prompts[selectedIdx].first.uppercase(),
+                            text = "IELTS ${prompts[selectedIdx].first.uppercase()} PROMPT",
                             fontSize = 11.sp,
+                            letterSpacing = 0.8.sp,
                             fontWeight = FontWeight.Bold,
-                            color = BrandEmerald
+                            color = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         SelectionContainer {
                             Text(
-                                prompts[selectedIdx].second,
+                                text = prompts[selectedIdx].second,
                                 style = MaterialTheme.typography.titleMedium,
+                                lineHeight = 24.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("en" to "English", "ru" to "Russian", "uk" to "Ukrainian").forEach { (code, label) ->
                                 FilterChip(
                                     selected = selectedLang == code,
                                     onClick = { if (!isRecording) selectedLang = code },
-                                    label = { Text(label) }
+                                    label = { Text(label, fontSize = 12.sp) }
                                 )
                             }
                         }
@@ -301,151 +395,166 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                 }
             }
 
+            // Compact 3-Metric Strip
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    SpeakingMetricCard(
+                        label = "Duration",
+                        value = formattedTime,
+                        icon = Icons.Rounded.Timer,
+                        accent = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("${secondsElapsed}s", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                    SpeakingMetricCard(
+                        label = "Words",
+                        value = "$wordCount",
+                        icon = Icons.Rounded.TextFields,
+                        accent = Color(0xFF0284C7),
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            "$wordCount words",
-                            modifier = Modifier.padding(12.dp),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                    SpeakingMetricCard(
+                        label = "Pace",
+                        value = if (wpm > 0) "$wpm WPM" else "—",
+                        icon = Icons.Rounded.Speed,
+                        accent = if (wpm in 110..170) BrandEmerald else Color(0xFFD97706),
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            "$wpm WPM",
-                            modifier = Modifier.padding(12.dp),
-                            fontWeight = FontWeight.Bold,
-                            color = if (wpm in 110..170) BrandEmerald else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
-
-            if (isLoadingModel) {
-                item {
-                    Card(shape = RoundedCornerShape(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                            Text("Preparing bundled offline TinyASR model...")
-                        }
-                    }
-                }
-            }
-
-            if (modelError != null) {
-                item {
-                    Text(
-                        modelError ?: "",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
 
+            // Live Centered Pulse Microphone
             item {
-                Button(
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    enabled = modelReady && !isLoadingModel,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isRecording) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary
-                    ),
-                    onClick = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier.size(116.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         if (isRecording) {
-                            stopRecording()
-                        } else {
-                            val hasPerm = ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (hasPerm) startRecording()
-                            else permLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            Box(
+                                modifier = Modifier
+                                    .size(86.dp)
+                                    .scale(pulseScale)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFDC2626).copy(alpha = 0.22f))
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(82.dp)
+                                .clip(CircleShape)
+                                .background(micBgColor)
+                                .clickable(enabled = modelReady && !isLoadingModel) {
+                                    if (isRecording) {
+                                        stopFlag.set(true)
+                                    } else {
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.RECORD_AUDIO
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (granted) startRecording()
+                                        else permLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isRecording) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                                contentDescription = if (isRecording) "Stop" else "Speak",
+                                tint = Color.White,
+                                modifier = Modifier.size(36.dp)
+                            )
                         }
                     }
-                ) {
-                    Icon(
-                        if (isRecording) Icons.Rounded.Stop else Icons.Rounded.Mic,
-                        contentDescription = null
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = when {
+                            isRecording -> "Listening live · Tap to stop"
+                            isLoadingModel -> "Preparing offline speech engine..."
+                            modelReady -> "Tap microphone to speak"
+                            else -> modelError ?: "Offline engine unavailable on this device"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (modelError != null && !modelReady) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (isRecording) "Stop Listening" else "Start Speaking (Offline)")
                 }
             }
 
+            // Elevated Live Transcript Card
             item {
                 Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Live Transcript", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(
+                                text = "Live Transcript",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
                             if (fullText.isNotBlank()) {
-                                IconButton(onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("Speaking", fullText))
-                                    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
-                                }) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy")
+                                IconButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("Speaking", fullText))
+                                        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(18.dp))
                                 }
-                                IconButton(onClick = {
-                                    committedText = ""
-                                    partialText = ""
-                                    secondsElapsed = 0
-                                }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Clear")
+                                IconButton(
+                                    onClick = {
+                                        committedText = ""
+                                        partialText = ""
+                                        secondsElapsed = 0
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Clear", modifier = Modifier.size(18.dp))
                                 }
                             }
-                            IconButton(onClick = { secondsElapsed = 0 }) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "Reset Timer")
+                            IconButton(
+                                onClick = { secondsElapsed = 0 },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = "Reset Timer", modifier = Modifier.size(18.dp))
                             }
                         }
-                        Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                            if (fullText.isBlank()) {
-                                Text(
-                                    if (isRecording) "Listening..." else "Tap Start Speaking and talk naturally. Words appear here live without internet.",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            } else {
-                                SelectionContainer {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        if (committedText.isNotBlank()) {
-                                            Text(committedText, style = MaterialTheme.typography.bodyLarge)
-                                        }
-                                        if (partialText.isNotBlank()) {
-                                            Text(
-                                                partialText,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                        Spacer(Modifier.height(6.dp))
+                        if (fullText.isBlank()) {
+                            Text(
+                                text = if (isRecording) "Speak naturally — your words will appear here in real time."
+                                else "Your transcribed speech will appear here with zero internet required.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            SelectionContainer {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (committedText.isNotBlank()) {
+                                        Text(
+                                            text = committedText,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            lineHeight = 24.sp
+                                        )
+                                    }
+                                    if (partialText.isNotBlank()) {
+                                        Text(
+                                            text = partialText,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontStyle = FontStyle.Italic,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
                             }
@@ -453,6 +562,31 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SpeakingMetricCard(
+    label: String,
+    value: String,
+    icon: ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -127,3 +127,42 @@ jobs:
         with:
           name: Article-Edu-APK
           path: Article-Edu.apk
+
+      - name: Auto-update eduapi /v1/app-config
+        env:
+          EDUAPI_SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+        run: |
+          if [ -z "$EDUAPI_SYNC_SECRET" ]; then
+            echo "::warning::EDUAPI_SYNC_SECRET not set — skipping automatic /v1/app-config update."
+            exit 0
+          fi
+          python3 - << 'PYEOF'
+          import json, os, urllib.request
+          url_get = "https://eduapi.uzarticle.online/v1/app-config"
+          url_post = "https://eduapi.uzarticle.online/sync/app-config"
+          try:
+              with urllib.request.urlopen(url_get, timeout=15) as r:
+                  cfg = json.loads(r.read().decode("utf-8")).get("config", {})
+          except Exception:
+              cfg = {}
+          cfg["update"] = {
+              "latest_version_code": int(os.environ["VERSION_CODE"]),
+              "latest_version_name": os.environ["VERSION"],
+              "force": False,
+              "notes": f"Article Edu v{os.environ['VERSION']} — signed release update.",
+              "apk_url": "https://github.com/masterpro-com/article-app/releases/latest/download/Article-Edu.apk",
+              "sha256": os.environ["APK_SHA256"].strip().lower(),
+          }
+          req = urllib.request.Request(
+              url_post,
+              data=json.dumps(cfg).encode("utf-8"),
+              headers={
+                  "Content-Type": "application/json",
+                  "X-Sync-Secret": os.environ["EDUAPI_SYNC_SECRET"].strip(),
+                  "User-Agent": "ArticleEdu-GitHubActions/1.0",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=15) as r:
+              print("eduapi app-config updated:", r.read().decode("utf-8"))
+          PYEOF
