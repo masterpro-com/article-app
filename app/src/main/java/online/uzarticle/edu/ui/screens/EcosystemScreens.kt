@@ -120,6 +120,7 @@ fun EditProfileScreen(
     var username by remember { mutableStateOf(UserStore.getUsername(context)) }
     var bio by remember { mutableStateOf(UserStore.getBio(context)) }
     var avatarUrl by remember { mutableStateOf(UserStore.getAvatarUrl(context)) }
+    var saving by remember { mutableStateOf(false) }
     val galleryPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -170,7 +171,6 @@ fun EditProfileScreen(
     var targetBand by remember { mutableStateOf(UserStore.getTargetBand(context)) }
     var premiumTheme by remember { mutableStateOf(UserStore.getPremiumTheme(context)) }
     var customStatus by remember { mutableStateOf(UserStore.getCustomStatus(context)) }
-    var saving by remember { mutableStateOf(false) }
 
     val themes = listOf(
         Triple("default", "Standard", listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surface)),
