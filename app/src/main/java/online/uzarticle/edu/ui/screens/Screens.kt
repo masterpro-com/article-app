@@ -156,6 +156,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AssistChip
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.DownloadStore
@@ -399,6 +404,9 @@ fun ArticleReaderScreen(
     )
     var selectedParaIdx by remember(article.id) { mutableStateOf<Int?>(null) }
     var showQuickSheet by remember(article.id) { mutableStateOf(false) }
+    var showExplainSheet by remember(article.id) { mutableStateOf(false) }
+    var explainText by remember(article.id) { mutableStateOf("") }
+    var phraseInput by remember(article.id) { mutableStateOf("") }
     var sheetMode by remember(article.id) { mutableStateOf("menu") }
     var summaryText by remember(article.id) { mutableStateOf<String?>(null) }
     var summaryLoading by remember(article.id) { mutableStateOf(false) }
@@ -561,7 +569,7 @@ fun ArticleReaderScreen(
                         }
                     }
                     Text(
-                        text = "Tap a paragraph to highlight • Double-tap for quick menu",
+                        text = "Tap a paragraph to select exact words • Double-tap for AI Summary",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                         modifier = Modifier.padding(bottom = 10.dp)
@@ -608,8 +616,34 @@ fun ArticleReaderScreen(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                 }
+                                val annotatedPara = remember(para, highlights) {
+                                    buildAnnotatedString {
+                                        append(para)
+                                        highlights.forEach { hl ->
+                                            val needle = hl.text.trim()
+                                            if (needle.isNotEmpty()) {
+                                                val bgCol = when (hl.colorKey) {
+                                                    "yellow" -> Color(0xFFF59E0B).copy(alpha = 0.34f)
+                                                    "blue" -> BrandBlue.copy(alpha = 0.28f)
+                                                    else -> BrandEmerald.copy(alpha = 0.28f)
+                                                }
+                                                var from = 0
+                                                while (from < para.length) {
+                                                    val idxFound = para.indexOf(needle, startIndex = from, ignoreCase = false)
+                                                    if (idxFound < 0) break
+                                                    addStyle(
+                                                        SpanStyle(background = bgCol, fontWeight = FontWeight.Medium),
+                                                        start = idxFound,
+                                                        end = (idxFound + needle.length).coerceAtMost(para.length)
+                                                    )
+                                                    from = idxFound + needle.length
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 Text(
-                                    text = para,
+                                    text = annotatedPara,
                                     style = MaterialTheme.typography.bodyLarge.copy(fontSize = readerFontSp.sp),
                                     lineHeight = (readerFontSp * 1.6f).sp,
                                     modifier = Modifier.weight(1f)
@@ -620,6 +654,22 @@ fun ArticleReaderScreen(
                                 enter = fadeIn(tween(160)) + expandVertically(tween(160)),
                                 exit = fadeOut(tween(120)) + shrinkVertically(tween(120))
                             ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                OutlinedTextField(
+                                    value = phraseInput,
+                                    onValueChange = { phraseInput = it },
+                                    label = { Text("Exact word or phrase (optional)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                                 Row(
                                     modifier = Modifier
                                         .padding(top = 6.dp)
@@ -645,13 +695,25 @@ fun ArticleReaderScreen(
                                                     shape = CircleShape
                                                 )
                                                 .clickable {
-                                                    if (matchedHl != null) UserStore.deleteHighlight(context, matchedHl.id)
-                                                    UserStore.addHighlight(context, article.id, para, key)
+                                                    val targetText = phraseInput.trim().ifBlank { para }
+                                                    if (matchedHl != null && targetText == para) UserStore.deleteHighlight(context, matchedHl.id)
+                                                    UserStore.addHighlight(context, article.id, targetText, key)
                                                     highlights = UserStore.getHighlights(context, article.id)
+                                                    phraseInput = ""
                                                     selectedParaIdx = null
                                                 }
                                         )
                                     }
+                                    Icon(
+                                        Icons.Rounded.AutoAwesome,
+                                        contentDescription = "Ask AI",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp).clickable {
+                                            explainText = phraseInput.trim().ifBlank { para }
+                                            showExplainSheet = true
+                                            selectedParaIdx = null
+                                        }
+                                    )
                                     Spacer(Modifier.weight(1f))
                                     Icon(
                                         Icons.Rounded.ContentCopy,
@@ -675,6 +737,7 @@ fun ArticleReaderScreen(
                                             }
                                         )
                                     }
+                                }
                                 }
                             }
                         }
@@ -750,6 +813,23 @@ fun ArticleReaderScreen(
             }
         }
     }
+
+        if (showExplainSheet) {
+            UniversalExplainSheet(
+                blockType = "article",
+                title = article.title,
+                selectedText = explainText,
+                contentContext = fullText,
+                onHighlightColor = { colorKey ->
+                    val target = explainText.trim()
+                    if (target.isNotBlank()) {
+                        UserStore.addHighlight(context, article.id, target, colorKey)
+                        highlights = UserStore.getHighlights(context, article.id)
+                    }
+                },
+                onDismiss = { showExplainSheet = false }
+            )
+        }
 
         if (showQuickSheet) {
             ModalBottomSheet(

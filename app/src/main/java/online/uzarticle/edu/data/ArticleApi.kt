@@ -1013,6 +1013,60 @@ object ArticleApi {
         }
     }
 
+
+    fun explainBlock(
+        context: Context,
+        blockType: String,
+        title: String,
+        selectedText: String,
+        content: String,
+        subtitleText: String = "",
+        userNote: String = "",
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val token = UserStore.getToken(context)
+        exec.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$BASE_URL/v1/ai/explain").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    if (token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
+                }
+                val payload = JSONObject().apply {
+                    put("block_type", blockType.take(40))
+                    put("title", title.take(240))
+                    put("selected_text", selectedText.take(2000))
+                    put("content", content.take(6000))
+                    put("subtitle_text", subtitleText.take(4000))
+                    put("user_note", userNote.take(800))
+                }.toString()
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val raw = runCatching {
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    stream?.bufferedReader()?.readText().orEmpty()
+                }.getOrDefault("")
+                if (code in 200..299) {
+                    val obj = JSONObject(raw)
+                    val ans = obj.optString("answer", obj.optString("summary", "")).trim()
+                    if (ans.isNotBlank()) main.post { onSuccess(ans) }
+                    else main.post { onError("Explanation is not available right now.") }
+                } else {
+                    main.post { onError("Explanation is not available right now. Please try again later.") }
+                }
+            } catch (_: Exception) {
+                main.post { onError("Could not load explanation. Please check your connection.") }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
     fun summarizeArticle(
         context: Context,
         title: String,
