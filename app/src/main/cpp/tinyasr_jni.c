@@ -132,3 +132,67 @@ Java_online_uzarticle_edu_data_TinyAsrEngine_nativeSessionFree(
     tinyasr_session *s = (tinyasr_session *)(intptr_t)session_handle;
     if (s) tinyasr_session_free(s);
 }
+
+JNIEXPORT jlong JNICALL
+Java_online_uzarticle_edu_data_TinyAsrEngine_nativeFileNew(
+        JNIEnv *env, jobject thiz, jlong model_handle, jstring lang) {
+    (void)thiz;
+    set_err("");
+    tinyasr_models *m = (tinyasr_models *)(intptr_t)model_handle;
+    if (!m) {
+        set_err("Model not loaded");
+        return 0;
+    }
+    const char *c_lang = lang ? (*env)->GetStringUTFChars(env, lang, NULL) : "en";
+    char err[512] = "";
+    tinyasr_file *f = tinyasr_file_new(m, c_lang, 4u, err, sizeof(err));
+    if (lang) (*env)->ReleaseStringUTFChars(env, lang, c_lang);
+    if (!f) {
+        set_err(err[0] ? err : "tinyasr_file_new failed");
+        return 0;
+    }
+    return (jlong)(intptr_t)f;
+}
+
+JNIEXPORT void JNICALL
+Java_online_uzarticle_edu_data_TinyAsrEngine_nativeFilePush(
+        JNIEnv *env, jobject thiz, jlong file_handle, jfloatArray pcm) {
+    (void)thiz;
+    tinyasr_file *f = (tinyasr_file *)(intptr_t)file_handle;
+    if (!f || !pcm) return;
+    jsize len = (*env)->GetArrayLength(env, pcm);
+    if (len <= 0) return;
+    jfloat *buf = (*env)->GetFloatArrayElements(env, pcm, NULL);
+    if (!buf) return;
+    tinyasr_file_push(f, buf, (size_t)len);
+    (*env)->ReleaseFloatArrayElements(env, pcm, buf, JNI_ABORT);
+}
+
+JNIEXPORT void JNICALL
+Java_online_uzarticle_edu_data_TinyAsrEngine_nativeFileFinish(
+        JNIEnv *env, jobject thiz, jlong file_handle) {
+    (void)env;
+    (void)thiz;
+    tinyasr_file *f = (tinyasr_file *)(intptr_t)file_handle;
+    if (f) tinyasr_file_finish(f);
+}
+
+JNIEXPORT jstring JNICALL
+Java_online_uzarticle_edu_data_TinyAsrEngine_nativeFileNext(
+        JNIEnv *env, jobject thiz, jlong file_handle) {
+    (void)thiz;
+    tinyasr_file *f = (tinyasr_file *)(intptr_t)file_handle;
+    if (!f) return NULL;
+    const char *res = tinyasr_file_next(f);
+    if (!res) return NULL;
+    return (*env)->NewStringUTF(env, res);
+}
+
+JNIEXPORT void JNICALL
+Java_online_uzarticle_edu_data_TinyAsrEngine_nativeFileFree(
+        JNIEnv *env, jobject thiz, jlong file_handle) {
+    (void)env;
+    (void)thiz;
+    tinyasr_file *f = (tinyasr_file *)(intptr_t)file_handle;
+    if (f) tinyasr_file_free(f);
+}

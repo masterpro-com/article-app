@@ -145,6 +145,11 @@ import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ArticleItem
 import online.uzarticle.edu.data.DownloadStore
 import online.uzarticle.edu.data.GlobalAudioPlayer
+import online.uzarticle.edu.data.SubtitleLine
+import online.uzarticle.edu.data.MediaSubtitleGenerator
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import online.uzarticle.edu.data.MediaItem
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.components.ActionAnimIcon
@@ -656,6 +661,11 @@ fun MediaDetailScreen(
     var localFile by remember(item.id) { mutableStateOf(DownloadStore.findLocalFile(context, item.id)) }
     var downloading by remember(item.id) { mutableStateOf(false) }
     var playInlineVideo by remember(item.id) { mutableStateOf(false) }
+    var subLang by remember(item.id) { mutableStateOf("en") }
+    var subLines by remember(item.id, subLang) { mutableStateOf(MediaSubtitleGenerator.loadCached(context, item.id, subLang)) }
+    var subGenerating by remember(item.id) { mutableStateOf(false) }
+    var subProgress by remember(item.id) { mutableStateOf(0) }
+    var subError by remember(item.id) { mutableStateOf<String?>(null) }
 
     val lowerUrl = item.mediaUrl.lowercase()
     val isYt = lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be")
@@ -923,6 +933,137 @@ fun MediaDetailScreen(
                         Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Share", fontSize = 12.sp)
+                    }
+                }
+            }
+
+            if (!isYt && item.mediaUrl.isNotBlank()) {
+                item(key = "offline_subtitles") {
+                    val activeSec = if (isCurrentGlobal) GlobalAudioPlayer.positionMs / 1000f else -1f
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Rounded.Subtitles, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Offline Subtitles", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text("Generated on-device by TinyASR · 0 internet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("en" to "EN", "ru" to "RU", "uk" to "UK").forEach { (code, label) ->
+                                    FilterChip(
+                                        selected = subLang == code,
+                                        onClick = { if (!subGenerating) subLang = code },
+                                        label = { Text(label, fontSize = 12.sp) }
+                                    )
+                                }
+                            }
+                            if (subGenerating) {
+                                LinearProgressIndicator(
+                                    progress = { subProgress / 100f },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text(
+                                    "Transcribing offline... ${subProgress}%",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Button(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        subError = null
+                                        subGenerating = true
+                                        subProgress = 0
+                                        fun runGen(fileToDecode: java.io.File) {
+                                            Thread {
+                                                val mainH = android.os.Handler(android.os.Looper.getMainLooper())
+                                                val res = MediaSubtitleGenerator.generate(
+                                                    context = context,
+                                                    mediaId = item.id,
+                                                    mediaFile = fileToDecode,
+                                                    lang = subLang,
+                                                    onProgress = { pct -> mainH.post { subProgress = pct } },
+                                                    onLinesUpdated = { lines -> mainH.post { subLines = lines } }
+                                                )
+                                                mainH.post {
+                                                    subGenerating = false
+                                                    res.onSuccess { subLines = it }
+                                                        .onFailure { subError = it.message ?: "Subtitle generation failed." }
+                                                }
+                                            }.start()
+                                        }
+                                        val existing = localFile ?: DownloadStore.findLocalFile(context, item.id)
+                                        if (existing != null) {
+                                            localFile = existing
+                                            runGen(existing)
+                                        } else {
+                                            DownloadStore.download(context, item.id, item.title, item.mediaUrl, item.mediaType) { ok ->
+                                                val dl = DownloadStore.findLocalFile(context, item.id)
+                                                if (ok && dl != null) {
+                                                    localFile = dl
+                                                    runGen(dl)
+                                                } else {
+                                                    subGenerating = false
+                                                    subError = "Could not download media file for transcription."
+                                                }
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text(if (subLines.isEmpty()) "Generate Offline Subtitles" else "Regenerate Subtitles")
+                                }
+                            }
+                            if (subError != null) {
+                                Text(subError ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (subLines.isNotEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    subLines.forEach { line ->
+                                        val isNow = activeSec >= line.startSec && activeSec <= line.endSec
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(
+                                                    if (isNow) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                                    else Color.Transparent
+                                                )
+                                                .clickable {
+                                                    if (isAudio) {
+                                                        if (!isCurrentGlobal) GlobalAudioPlayer.toggleOrPlay(context, item)
+                                                        GlobalAudioPlayer.seekTo((line.startSec * 1000f).toLong(), context)
+                                                    }
+                                                }
+                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = MediaSubtitleGenerator.formatTimestamp(line.startSec),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Text(
+                                                text = line.text,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = if (isNow) FontWeight.SemiBold else FontWeight.Normal,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

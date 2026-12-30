@@ -31,6 +31,11 @@ object TinyAsrEngine {
     private external fun nativeSessionPush(sessionHandle: Long, pcm: FloatArray): String
     private external fun nativeSessionFinish(sessionHandle: Long): String
     private external fun nativeSessionFree(sessionHandle: Long)
+    private external fun nativeFileNew(modelHandle: Long, lang: String): Long
+    private external fun nativeFilePush(fileHandle: Long, pcm: FloatArray)
+    private external fun nativeFileFinish(fileHandle: Long)
+    private external fun nativeFileNext(fileHandle: Long): String?
+    private external fun nativeFileFree(fileHandle: Long)
 
     fun isNativeAvailable(): Boolean = libraryLoaded
 
@@ -78,6 +83,12 @@ object TinyAsrEngine {
     fun closeSession(sessionHandle: Long) {
         if (sessionHandle != 0L) nativeSessionFree(sessionHandle)
     }
+
+    fun fileNew(lang: String = "en"): Long = if (modelHandle == 0L) 0L else nativeFileNew(modelHandle, lang)
+    fun filePush(fileHandle: Long, pcm: FloatArray) { if (fileHandle != 0L) nativeFilePush(fileHandle, pcm) }
+    fun fileFinish(fileHandle: Long) { if (fileHandle != 0L) nativeFileFinish(fileHandle) }
+    fun fileNext(fileHandle: Long): String? = if (fileHandle == 0L) null else nativeFileNext(fileHandle)
+    fun fileFree(fileHandle: Long) { if (fileHandle != 0L) nativeFileFree(fileHandle) }
 
     fun lastError(): String = if (libraryLoaded) nativeGetLastError() else ""
 
