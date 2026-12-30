@@ -1,5 +1,6 @@
 package online.uzarticle.edu.data
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,18 +10,41 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
+import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
- * Self-contained sideload updater: downloads APK into cache/updates,
- * verifies optional SHA-256 hash, and launches Android's Update dialog.
+ * Self-contained sideload updater: follows redirects, downloads APK into cache/updates,
+ * verifies completeness, SHA-256 hash, and PackageArchiveInfo before launching installer.
  */
 object AppUpdater {
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+
+    private fun openWithRedirects(startUrl: String, maxHops: Int = 8): HttpURLConnection {
+        var current = startUrl
+        repeat(maxHops) {
+            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 45_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "ArticleEdu-Updater/1.0")
+            }
+            val code = conn.responseCode
+            if (code in listOf(301, 302, 303, 307, 308)) {
+                val loc = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (loc.isNullOrBlank()) throw RuntimeException("Empty redirect from server.")
+                current = URL(URL(current), loc).toString()
+            } else {
+                return conn
+            }
+        }
+        throw RuntimeException("Too many redirects while downloading update.")
+    }
 
     fun downloadAndInstall(
         context: Context,
@@ -45,22 +69,19 @@ object AppUpdater {
             var conn: HttpURLConnection? = null
             try {
                 val dir = File(appCtx.cacheDir, "updates").apply { mkdirs() }
+                val tmpFile = File(dir, "article-edu-downloading.apk")
                 val outFile = File(dir, "article-edu-latest.apk")
-                if (outFile.exists()) outFile.delete()
+                if (tmpFile.exists()) tmpFile.delete()
 
-                conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10_000
-                    readTimeout = 30_000
-                    instanceFollowRedirects = true
-                }
+                conn = openWithRedirects(apkUrl)
                 val code = conn.responseCode
                 if (code !in 200..299) throw RuntimeException("Download failed (HTTP $code)")
-                val total = conn.contentLength.toLong()
+                val total = conn.contentLengthLong
                 var readTotal = 0L
                 val digest = MessageDigest.getInstance("SHA-256")
-                val buf = ByteArray(8192)
+                val buf = ByteArray(16_384)
                 conn.inputStream.use { input ->
-                    outFile.outputStream().use { output ->
+                    tmpFile.outputStream().use { output ->
                         while (true) {
                             val n = input.read(buf)
                             if (n <= 0) break
@@ -75,14 +96,37 @@ object AppUpdater {
                     }
                 }
 
+                if (readTotal < 100_000L || (total > 0L && readTotal != total)) {
+                    tmpFile.delete()
+                    throw RuntimeException("Download was incomplete. Please try again.")
+                }
+
+                // Verify ZIP/APK header ("PK")
+                val magic = ByteArray(2)
+                FileInputStream(tmpFile).use { it.read(magic) }
+                if (magic[0] != 0x50.toByte() || magic[1] != 0x4B.toByte()) {
+                    tmpFile.delete()
+                    throw RuntimeException("Downloaded file is not a valid APK package.")
+                }
+
                 val expected = expectedSha256.trim().lowercase()
                 if (expected.isNotEmpty()) {
                     val actual = digest.digest().joinToString("") { "%02x".format(it) }
                     if (actual != expected) {
-                        outFile.delete()
-                        throw RuntimeException("APK integrity check failed (SHA-256 mismatch). Update blocked.")
+                        tmpFile.delete()
+                        throw RuntimeException("Update verification failed. Please retry.")
                     }
                 }
+
+                // Validate APK manifest before opening Android installer
+                val archiveInfo = appCtx.packageManager.getPackageArchiveInfo(tmpFile.absolutePath, 0)
+                if (archiveInfo == null || archiveInfo.packageName != appCtx.packageName) {
+                    tmpFile.delete()
+                    throw RuntimeException("Package could not be parsed. Please retry.")
+                }
+
+                if (outFile.exists()) outFile.delete()
+                tmpFile.renameTo(outFile)
 
                 main.post {
                     onReady()
@@ -100,6 +144,7 @@ object AppUpdater {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
+            clipData = ClipData.newRawUri("update", uri)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         runCatching { context.startActivity(intent) }
