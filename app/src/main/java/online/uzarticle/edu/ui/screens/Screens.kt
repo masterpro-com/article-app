@@ -208,7 +208,7 @@ fun HomeScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Article Edu", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("Pure native Android • 24/7 API", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Learn English every day", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -955,7 +955,7 @@ fun MediaDetailScreen(
                                 Icon(Icons.Rounded.Subtitles, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("Offline Subtitles", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text("Generated on-device by TinyASR · 0 internet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Tap any line to jump to that moment", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1124,7 +1124,7 @@ fun ChatPlaceholderScreen() {
         Text("Native Chat (Next Phase)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Real-time /suhbat messaging with Bearer-token 24/7 API connects directly here.",
+            "Messages appear here.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1511,7 +1511,7 @@ fun SettingsScreen(
                     icon = Icons.Rounded.SystemUpdate,
                     badgeColor = BrandEmerald,
                     title = "Check for Updates",
-                    subtitle = "v${BuildConfig.VERSION_NAME} · eduapi.uzarticle.online",
+                    subtitle = "Version ${BuildConfig.VERSION_NAME}",
                     onClick = onCheckUpdates
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))

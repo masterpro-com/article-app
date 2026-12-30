@@ -137,7 +137,7 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
         Thread {
             val session = TinyAsrEngine.startSession(lang)
             if (session == 0L) {
-                val msg = TinyAsrEngine.lastError().ifBlank { "Could not start TinyASR session." }
+                val msg = TinyAsrEngine.lastError().ifBlank { "Could not start listening." }
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     modelError = msg
                     isRecording = false
@@ -265,7 +265,7 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "TinyASR · On-device English Coach",
+                        text = "Practice speaking fluently",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -475,9 +475,9 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                     Text(
                         text = when {
                             isRecording -> "Listening live · Tap to stop"
-                            isLoadingModel -> "Preparing offline speech engine..."
+                            isLoadingModel -> "Preparing voice recognition..."
                             modelReady -> "Tap microphone to speak"
-                            else -> modelError ?: "Offline engine unavailable on this device"
+                            else -> modelError ?: "Voice recognition is unavailable on this device"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (modelError != null && !modelReady) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -42,7 +42,7 @@ object TinyAsrEngine {
     @Synchronized
     fun ensureLoaded(context: Context): Result<Unit> {
         if (!libraryLoaded) {
-            return Result.failure(IllegalStateException("Offline TinyASR native engine is unavailable on this device ABI."))
+            return Result.failure(IllegalStateException("Voice recognition is unavailable on this device."))
         }
         if (modelHandle != 0L) return Result.success(Unit)
         return runCatching {
@@ -51,7 +51,7 @@ object TinyAsrEngine {
             val vadOut = copyAssetIfNeeded(context, "$ASSET_DIR/$VAD_FILE", File(outDir, VAD_FILE))
             val h = nativeLoad(asrOut.absolutePath, vadOut.absolutePath)
             if (h == 0L) {
-                throw IllegalStateException(nativeGetLastError().ifBlank { "Failed to load TinyASR model." })
+                throw IllegalStateException(nativeGetLastError().ifBlank { "Could not initialize voice recognition." })
             }
             modelHandle = h
         }

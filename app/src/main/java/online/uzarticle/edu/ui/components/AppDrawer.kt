@@ -84,7 +84,7 @@ fun AppDrawerContent(
     val handle = when {
         username.isNotBlank() -> "@$username"
         email.isNotBlank() -> email
-        else -> "eduapi.uzarticle.online"
+        else -> "Article Edu"
     }
     val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "A"
 

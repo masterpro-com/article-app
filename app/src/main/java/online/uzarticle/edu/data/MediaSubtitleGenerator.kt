@@ -78,11 +78,11 @@ object MediaSubtitleGenerator {
         onLinesUpdated: (List<SubtitleLine>) -> Unit
     ): Result<List<SubtitleLine>> {
         val loadRes = TinyAsrEngine.ensureLoaded(context)
-        if (loadRes.isFailure) return Result.failure(loadRes.exceptionOrNull() ?: IllegalStateException("TinyASR unavailable"))
+        if (loadRes.isFailure) return Result.failure(loadRes.exceptionOrNull() ?: IllegalStateException("Subtitles are unavailable on this device."))
 
         val fileHandle = TinyAsrEngine.fileNew(lang)
         if (fileHandle == 0L) {
-            return Result.failure(IllegalStateException(TinyAsrEngine.lastError().ifBlank { "Could not start TinyASR file decoder" }))
+            return Result.failure(IllegalStateException(TinyAsrEngine.lastError().ifBlank { "Could not start subtitle generation." }))
         }
 
         val extractor = MediaExtractor()

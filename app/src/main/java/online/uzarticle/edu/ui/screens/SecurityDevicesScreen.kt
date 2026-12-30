@@ -117,7 +117,7 @@ fun SecurityDevicesScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Active Devices", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Manage signed-in sessions on eduapi.uzarticle.online.",
+                                "Manage devices signed in to your account.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -220,7 +220,7 @@ fun SecurityDevicesScreen(
                             Text("Danger Zone", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
                         }
                         Text(
-                            "Permanently delete your Article Edu account and all synced sessions from D1.",
+                            "Permanently delete your account and personal data.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -241,7 +241,7 @@ fun SecurityDevicesScreen(
         AlertDialog(
             onDismissRequest = { if (!deleting) showDeleteConfirm = false },
             title = { Text("Delete account?") },
-            text = { Text("This cannot be undone. Your account, sessions, and profile data on eduapi.uzarticle.online will be permanently removed.") },
+            text = { Text("This cannot be undone. Your account and profile data will be permanently removed.") },
             confirmButton = {
                 TextButton(
                     enabled = !deleting,
