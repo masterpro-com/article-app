@@ -4,6 +4,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,9 +32,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +59,10 @@ import androidx.compose.ui.unit.sp
 import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.BrandEmerald
+import online.uzarticle.edu.ui.theme.IosShimmerLines
+import online.uzarticle.edu.ui.theme.iosGlassShimmer
+import online.uzarticle.edu.ui.theme.iosGlassSurface
+import online.uzarticle.edu.ui.theme.iosPressClickable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,36 +109,71 @@ fun UniversalExplainSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.Transparent,
+        dragHandle = null
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .iosGlassSurface(RoundedCornerShape(28.dp))
+                .iosGlassShimmer(active = loading)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(38.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f))
+            )
+
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    text = "AI Summary & Explain",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = "AI Summary",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Summary, highlight & notes",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             if (selectedText.isNotBlank() || title.isNotBlank()) {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .iosGlassSurface(RoundedCornerShape(16.dp))
+                        .padding(12.dp)
                 ) {
                     Text(
                         text = if (selectedText.isNotBlank()) selectedText else title,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(12.dp)
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -141,7 +183,11 @@ fun UniversalExplainSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Highlight:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Highlight",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     listOf(
                         "yellow" to Color(0xFFF59E0B),
                         "blue" to BrandBlue,
@@ -149,11 +195,11 @@ fun UniversalExplainSheet(
                     ).forEach { (key, col) ->
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(26.dp)
                                 .clip(CircleShape)
                                 .background(col)
-                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), CircleShape)
-                                .clickable {
+                                .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                                .iosPressClickable {
                                     onHighlightColor(key)
                                     Toast.makeText(context, "Highlighted", Toast.LENGTH_SHORT).show()
                                 }
@@ -162,36 +208,47 @@ fun UniversalExplainSheet(
                 }
             }
 
-            when {
-                loading -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
-                        Text("Preparing explanation...", style = MaterialTheme.typography.bodyMedium)
+            AnimatedContent(
+                targetState = Triple(loading, aiAnswer, errorMsg),
+                transitionSpec = {
+                    (fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 0.97f)) togetherWith
+                        fadeOut(tween(150))
+                },
+                label = "glassSummaryReveal"
+            ) { (isLoading, ans, err) ->
+                when {
+                    isLoading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .iosGlassSurface(RoundedCornerShape(18.dp))
+                                .padding(14.dp)
+                        ) {
+                            IosShimmerLines()
+                        }
                     }
-                }
-                !aiAnswer.isNullOrBlank() -> {
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
-                    ) {
+                    !ans.isNullOrBlank() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .iosGlassSurface(RoundedCornerShape(18.dp))
+                                .padding(14.dp)
+                        ) {
+                            Text(
+                                text = ans,
+                                style = MaterialTheme.typography.bodyMedium,
+                                lineHeight = 22.sp
+                            )
+                        }
+                    }
+                    !err.isNullOrBlank() -> {
                         Text(
-                            text = aiAnswer ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            lineHeight = 22.sp,
-                            modifier = Modifier.padding(14.dp)
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-                !errorMsg.isNullOrBlank() -> {
-                    Text(
-                        text = errorMsg ?: "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    else -> Spacer(Modifier.height(4.dp))
                 }
             }
 
@@ -200,6 +257,7 @@ fun UniversalExplainSheet(
                 onValueChange = { noteInput = it },
                 label = { Text("Add a note or question") },
                 placeholder = { Text("e.g. Explain this part simply") },
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
                 maxLines = 3
             )
@@ -211,25 +269,28 @@ fun UniversalExplainSheet(
             ) {
                 Button(
                     modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
                     enabled = !loading && noteInput.isNotBlank(),
                     onClick = { askAi(noteInput.trim()) }
                 ) {
                     Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Explain Note")
+                    Text("Explain")
                 }
                 if (!aiAnswer.isNullOrBlank()) {
-                    OutlinedButton(onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("AI Explanation", aiAnswer))
-                        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
-                    }) {
+                    OutlinedButton(
+                        shape = RoundedCornerShape(14.dp),
+                        onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("AI Summary", aiAnswer))
+                            Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                 }
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
-            Spacer(Modifier.height(4.dp))
         }
     }
 }
