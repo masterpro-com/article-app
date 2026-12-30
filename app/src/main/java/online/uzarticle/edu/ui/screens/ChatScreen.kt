@@ -801,8 +801,9 @@ private fun ChatRoomConversationScreen(
             val finEv = TinyAsrEngine.parseEvents(TinyAsrEngine.finishSession(session))
             TinyAsrEngine.closeSession(session)
             main.post {
+                val replacedText = finEv.replaceAll
                 val finalSpoken = when {
-                    !finEv.replaceAll.isNullOrBlank() -> finEv.replaceAll
+                    !replacedText.isNullOrBlank() -> replacedText
                     finEv.committedAppend.isNotEmpty() ->
                         if (voiceCommitted.isBlank()) finEv.committedAppend
                         else "$voiceCommitted ${finEv.committedAppend}"
