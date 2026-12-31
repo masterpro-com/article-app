@@ -81,7 +81,7 @@ object DownloadStore {
             } catch (e: Exception) {
                 if (outFile.exists()) outFile.delete()
                 main.post {
-                    Toast.makeText(appCtx, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(appCtx, ArticleApi.friendlyError(e, "Download failed. Please try again."), Toast.LENGTH_SHORT).show()
                     onComplete(false)
                 }
             } finally {

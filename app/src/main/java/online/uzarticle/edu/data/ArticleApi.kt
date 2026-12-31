@@ -16,6 +16,37 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 object ArticleApi {
+    /**
+     * Converts raw network/DNS/socket exceptions into clean user-facing messages
+     * without ever exposing internal server hostnames or technical jargon.
+     */
+    fun friendlyError(e: Throwable?, fallback: String = "Unable to connect. Please try again."): String {
+        val raw = e?.message?.lowercase().orEmpty()
+        return when {
+            e is java.net.UnknownHostException ||
+                e is java.net.ConnectException ||
+                e is java.net.NoRouteToHostException ||
+                "unable to resolve host" in raw ||
+                "no address associated" in raw ||
+                "failed to connect" in raw ||
+                "network is unreachable" in raw ||
+                "connection refused" in raw ||
+                "software caused connection abort" in raw ->
+                "No internet connection. Please check your network and try again."
+            e is java.net.SocketTimeoutException || "timed out" in raw ->
+                "Connection timed out. Please try again."
+            e is javax.net.ssl.SSLException || "ssl" in raw ->
+                "Secure connection failed. Please try again."
+            "eduapi" in raw || "uzarticle.online" in raw || "cloudflare" in raw || "java.net" in raw ->
+                fallback
+            else -> {
+                val msg = e?.message?.trim().orEmpty()
+                if (msg.isBlank() || msg.startsWith("http", ignoreCase = true) || msg.length > 140) fallback
+                else msg
+            }
+        }
+    }
+
     const val BASE_URL = "https://eduapi.uzarticle.online"
     private const val PREFS = "article_edu_cache"
     private val exec = Executors.newFixedThreadPool(3)
@@ -71,7 +102,7 @@ object ArticleApi {
                 main.post { onResult(body, false) }
             } catch (e: Exception) {
                 if (cached == null) {
-                    main.post { onError(e.message ?: "Network error") }
+                    main.post { onError(friendlyError(e)) }
                 }
             } finally {
                 conn?.disconnect()
@@ -113,7 +144,7 @@ object ArticleApi {
                 }
                 main.post { onResult(body) }
             } catch (e: Exception) {
-                main.post { onError(e.message ?: "Network error") }
+                main.post { onError(friendlyError(e)) }
             } finally {
                 conn?.disconnect()
             }
@@ -151,7 +182,7 @@ object ArticleApi {
                 val parsed = parseArticles(body)
                 main.post { onResult(parsed, false) }
             } catch (e: Exception) {
-                if (cached == null) main.post { onError(e.message ?: "Network error") }
+                if (cached == null) main.post { onError(friendlyError(e)) }
             } finally {
                 conn?.disconnect()
             }
@@ -189,7 +220,7 @@ object ArticleApi {
                 val parsed = parseMedia(body)
                 main.post { onResult(parsed, false) }
             } catch (e: Exception) {
-                if (cached == null) main.post { onError(e.message ?: "Network error") }
+                if (cached == null) main.post { onError(friendlyError(e)) }
             } finally {
                 conn?.disconnect()
             }
@@ -482,7 +513,7 @@ object ArticleApi {
                 prefs.edit().putString(path, body).apply()
                 main.post { onResult(parseGrammar(body), false) }
             } catch (e: Exception) {
-                if (cached == null) main.post { onError(e.message ?: "Network error") }
+                if (cached == null) main.post { onError(friendlyError(e)) }
             } finally { conn?.disconnect() }
         }
     }
@@ -512,7 +543,7 @@ object ArticleApi {
                 prefs.edit().putString(path, body).apply()
                 main.post { onResult(parseListening(body), false) }
             } catch (e: Exception) {
-                if (cached == null) main.post { onError(e.message ?: "Network error") }
+                if (cached == null) main.post { onError(friendlyError(e)) }
             } finally { conn?.disconnect() }
         }
     }
@@ -617,7 +648,7 @@ object ArticleApi {
                 latestCode = obj.optInt("latest_version_code", 1),
                 latestName = obj.optString("latest_version_name", "3.0.0"),
                 notes = obj.optString("notes", "A new version is available."),
-                apkUrl = obj.optString("apk_url", "https://uzarticle.online"),
+                apkUrl = obj.optString("apk_url", "https://github.com/masterpro-com/article-app/releases/latest/download/Article-Edu.apk"),
                 sha256 = obj.optString("sha256", "").trim().lowercase()
             )
         } catch (_: Exception) {
@@ -767,7 +798,7 @@ object ArticleApi {
                 }
                 main.post { onResult(body) }
             } catch (e: Exception) {
-                main.post { onError(e.message ?: "Network error") }
+                main.post { onError(friendlyError(e)) }
             } finally {
                 conn?.disconnect()
             }
@@ -806,7 +837,7 @@ object ArticleApi {
                     UserStore.setAvatarUrl(context, u?.optString("avatar_url") ?: avatarUrl)
                     onSuccess(finalName)
                 }.onFailure {
-                    onError(it.message ?: "Invalid profile response")
+                    onError(friendlyError(it, "Could not load profile."))
                 }
             },
             onError = onError
@@ -974,7 +1005,7 @@ object ArticleApi {
                 }
                 main.post { onResult(out) }
             } catch (e: Exception) {
-                main.post { onError(e.message ?: "Network error") }
+                main.post { onError(friendlyError(e)) }
             } finally {
                 conn?.disconnect()
             }
@@ -1002,7 +1033,7 @@ object ArticleApi {
                 if (code in 200..299) main.post { onSuccess() }
                 else main.post { onError("Failed to terminate (HTTP $code)") }
             } catch (e: Exception) {
-                main.post { onError(e.message ?: "Network error") }
+                main.post { onError(friendlyError(e)) }
             } finally {
                 conn?.disconnect()
             }
@@ -1046,7 +1077,7 @@ object ArticleApi {
                     main.post { onError(msg) }
                 }
             } catch (e: Exception) {
-                main.post { onError(e.message ?: "Network error") }
+                main.post { onError(friendlyError(e)) }
             } finally {
                 conn?.disconnect()
             }
@@ -1186,7 +1217,7 @@ object ArticleApi {
                     main.post { onError(msg.ifBlank { "Upload failed (HTTP $code)" }) }
                 }
             } catch (e: Exception) {
-                main.post { onError(e.message ?: "Network error") }
+                main.post { onError(friendlyError(e)) }
             } finally {
                 conn?.disconnect()
             }

@@ -328,7 +328,7 @@ fun HomeScreen(
         }
 
         if (isLoading && articles.isEmpty() && media.isEmpty()) {
-            item { Text("Loading live data from api.uzarticle.online...", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Loading content...", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         if (error != null && articles.isEmpty() && media.isEmpty()) {
             item { Text("Offline: $error", color = MaterialTheme.colorScheme.error) }
@@ -473,7 +473,7 @@ fun ArticleReaderScreen(
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_SUBJECT, article.title)
-                    putExtra(Intent.EXTRA_TEXT, "${article.title}\nhttps://uzarticle.online/articles/${article.slug}")
+                    putExtra(Intent.EXTRA_TEXT, "${article.title}\n— Article Edu")
                 }
                 context.startActivity(Intent.createChooser(share, "Share Article"))
             }) {
@@ -1456,7 +1456,7 @@ fun MediaDetailScreen(
                             val share = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_SUBJECT, item.title)
-                                putExtra(Intent.EXTRA_TEXT, "${item.title}\nhttps://uzarticle.online/media/${item.id}")
+                                putExtra(Intent.EXTRA_TEXT, "${item.title}\n— Article Edu")
                             }
                             context.startActivity(Intent.createChooser(share, "Share Lesson"))
                         },
@@ -2026,14 +2026,6 @@ fun SettingsScreen(
                     subtitle = if (isPremiumUser) "$activeThemeName · Customize theme & status" else "Standard · Upgrade for themes",
                     onClick = { showPremiumDialog = true }
                 )
-                HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                SettingsGroupRow(
-                    icon = Icons.Rounded.Code,
-                    badgeColor = Color(0xFF0F172A),
-                    title = "Custom Page (/userpage)",
-                    subtitle = "uzarticle.online/userpage/${handleText.removePrefix("@")}",
-                    onClick = { onOpenProfile(displayName) }
-                )
             }
         }
 
@@ -2299,7 +2291,7 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     showDocsSummary = false
                     runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://uzarticle.online")))
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://docs.uzarticle.online/privacy")))
                     }
                 }) { Text("Batafsil") }
             },

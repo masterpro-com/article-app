@@ -134,7 +134,7 @@ object AppUpdater {
                     launchInstaller(appCtx, outFile)
                 }
             } catch (e: Exception) {
-                main.post { onError(e.message ?: "Update download error") }
+                main.post { onError(ArticleApi.friendlyError(e, "Could not download update. Please check your internet.")) }
             } finally {
                 conn?.disconnect()
             }
