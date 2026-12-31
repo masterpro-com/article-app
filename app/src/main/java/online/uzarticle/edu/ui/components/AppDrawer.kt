@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +72,7 @@ fun AppDrawerContent(
     onOpenCards: () -> Unit,
     onOpenWriting: () -> Unit,
     onOpenSpeaking: () -> Unit,
+    onOpenSubtitleStudio: () -> Unit = {},
     onOpenPdfLibrary: () -> Unit,
     onOpenSaved: () -> Unit,
     onOpenWallet: () -> Unit,
@@ -172,6 +174,7 @@ fun AppDrawerContent(
             DrawerRow("Flashcards", Icons.Rounded.Style, onOpenCards)
             DrawerRow("Writing Practice", Icons.Rounded.Edit, onOpenWriting)
             DrawerRow("Speaking", Icons.Rounded.Mic, onOpenSpeaking)
+            DrawerRow("Subtitle Studio", Icons.Rounded.Subtitles, onOpenSubtitleStudio)
             if (pdfEnabled) {
                 DrawerRow("PDF Library", Icons.Rounded.PictureAsPdf, onOpenPdfLibrary)
             }

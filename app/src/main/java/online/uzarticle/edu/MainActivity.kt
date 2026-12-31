@@ -1,6 +1,16 @@
 package online.uzarticle.edu
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.floatingGlassPill
 
@@ -129,6 +139,7 @@ import online.uzarticle.edu.ui.screens.WheelScreen
 import online.uzarticle.edu.ui.screens.WritingScreen
 import online.uzarticle.edu.ui.screens.VocabularyScreen
 import online.uzarticle.edu.ui.screens.PdfLibraryScreen
+import online.uzarticle.edu.ui.screens.SubtitleStudioScreen
 import online.uzarticle.edu.ui.screens.SavedScreen
 import online.uzarticle.edu.ui.screens.SettingsScreen
 import online.uzarticle.edu.ui.screens.SpeakingTinyAsrScreen
@@ -255,7 +266,12 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) {
     val context = LocalContext.current
-    var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
+    var themeMode by remember {
+        mutableStateOf(
+            runCatching { ThemeMode.valueOf(UserStore.getThemeMode(context)) }
+                .getOrDefault(ThemeMode.SYSTEM)
+        )
+    }
     var currentTab by remember { mutableStateOf(Tab.HOME) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
@@ -282,6 +298,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var showWriting by remember { mutableStateOf(false) }
     var showVocabulary by remember { mutableStateOf(false) }
     var showPdfLibrary by remember { mutableStateOf(false) }
+    var showSubtitleStudio by remember { mutableStateOf(false) }
     var showLearnHub by remember { mutableStateOf(false) }
     var showSecurityDevices by remember { mutableStateOf(false) }
     var remoteConfig by remember { mutableStateOf(RemoteAppConfig()) }
@@ -328,7 +345,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showVocabulary || showPdfLibrary || showLearnHub || showSecurityDevices
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showVocabulary || showPdfLibrary || showSubtitleStudio || showLearnHub || showSecurityDevices
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
@@ -347,6 +364,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         showWriting = false
         showVocabulary = false
         showPdfLibrary = false
+        showSubtitleStudio = false
         showLearnHub = false
         showSecurityDevices = false
     }
@@ -359,7 +377,9 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                 AppDrawerContent(
                     isDarkMode = themeMode == ThemeMode.DARK,
                     onToggleDarkMode = {
-                        themeMode = if (themeMode == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK
+                        val nextMode = if (themeMode == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK
+                        themeMode = nextMode
+                        UserStore.setThemeMode(context, nextMode.name)
                     },
                     pdfEnabled = remoteConfig.flags.pdfEnabled,
                     walletEnabled = remoteConfig.flags.walletEnabled,
@@ -371,6 +391,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     onOpenWriting = { drawerScope.launch { drawerState.close() }; showWriting = true },
                     onOpenSpeaking = { drawerScope.launch { drawerState.close() }; showSpeaking = true },
                     onOpenPdfLibrary = { drawerScope.launch { drawerState.close() }; showPdfLibrary = true },
+                    onOpenSubtitleStudio = { drawerScope.launch { drawerState.close() }; showSubtitleStudio = true },
                     onOpenSaved = { drawerScope.launch { drawerState.close() }; showSaved = true },
                     onOpenWallet = { drawerScope.launch { drawerState.close() }; showWallet = true },
                     onOpenLeaderboard = { drawerScope.launch { drawerState.close() }; showLeaderboard = true },
@@ -471,39 +492,106 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                 }
                             }
                         }
-                        Box(
+                        val tabs = remember { Tab.values() }
+                        val selectedIdx = tabs.indexOf(currentTab).coerceAtLeast(0)
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(66.dp)
                                 .floatingGlassPill(
-                                    shape = RoundedCornerShape(28.dp),
+                                    shape = RoundedCornerShape(30.dp),
                                     dark = isNavDark,
                                     elevation = 10.dp
                                 )
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
                         ) {
-                            NavigationBar(
-                                containerColor = Color.Transparent,
-                                tonalElevation = 0.dp
-                            ) {
-                                Tab.values().forEach { tab ->
-                                    val selected = currentTab == tab
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { currentTab = tab },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = BrandBlue,
-                                            selectedTextColor = BrandBlue,
-                                            indicatorColor = BrandBlue.copy(alpha = if (isNavDark) 0.24f else 0.14f),
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        ),
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = tab.label
-                                            )
-                                        },
-                                        label = { Text(tab.label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
+                            val tabWidth = maxWidth / tabs.size
+                            val indicatorX by animateDpAsState(
+                                targetValue = tabWidth * selectedIdx,
+                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                                label = "navPillX"
+                            )
+                            val pillShape = RoundedCornerShape(24.dp)
+                            val pillFill = if (isNavDark) {
+                                Brush.verticalGradient(
+                                    listOf(
+                                        BrandBlue.copy(alpha = 0.30f),
+                                        BrandBlue.copy(alpha = 0.16f)
                                     )
+                                )
+                            } else {
+                                Brush.verticalGradient(
+                                    listOf(
+                                        BrandBlue.copy(alpha = 0.18f),
+                                        BrandBlue.copy(alpha = 0.10f)
+                                    )
+                                )
+                            }
+                            val pillRim = Brush.verticalGradient(
+                                listOf(
+                                    if (isNavDark) Color.White.copy(alpha = 0.28f) else BrandBlue.copy(alpha = 0.32f),
+                                    BrandBlue.copy(alpha = if (isNavDark) 0.18f else 0.10f)
+                                )
+                            )
+                            // Gliding liquid-glass capsule behind active tab
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = indicatorX)
+                                    .width(tabWidth)
+                                    .fillMaxHeight()
+                                    .clip(pillShape)
+                                    .background(pillFill, pillShape)
+                                    .border(0.8.dp, pillRim, pillShape)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                tabs.forEach { tab ->
+                                    val selected = currentTab == tab
+                                    val tint by animateColorAsState(
+                                        targetValue = if (selected) BrandBlue else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        animationSpec = tween(180),
+                                        label = "navTint"
+                                    )
+                                    val iconScale by animateFloatAsState(
+                                        targetValue = if (selected) 1.12f else 1f,
+                                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 480f),
+                                        label = "navScale"
+                                    )
+                                    val interaction = remember { MutableInteractionSource() }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clip(pillShape)
+                                            .clickable(
+                                                interactionSource = interaction,
+                                                indication = null
+                                            ) { currentTab = tab },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tab.label,
+                                            tint = tint,
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .graphicsLayer {
+                                                    scaleX = iconScale
+                                                    scaleY = iconScale
+                                                }
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = tab.label,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = tint,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -530,6 +618,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     showWriting -> "writing"
                     showVocabulary -> "vocabulary"
                     showPdfLibrary -> "pdf_library"
+                    showSubtitleStudio -> "subtitle_studio"
                     showLearnHub -> "learn_hub"
                     showSecurityDevices -> "security_devices"
                     else -> "tabs"
@@ -574,6 +663,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                         key == "writing" -> WritingScreen(onBack = { showWriting = false })
                         key == "vocabulary" -> VocabularyScreen(onBack = { showVocabulary = false })
                         key == "pdf_library" -> PdfLibraryScreen(onBack = { showPdfLibrary = false })
+                        key == "subtitle_studio" -> SubtitleStudioScreen(onBack = { showSubtitleStudio = false })
                         key == "security_devices" -> SecurityDevicesScreen(
                             onBack = { showSecurityDevices = false },
                             onAccountDeleted = { showSecurityDevices = false; onSignedOut() }
@@ -645,7 +735,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                 Tab.CHAT -> ChatScreen(openedRoom = openedChatRoom, onOpenRoom = { openedChatRoom = it }, onCloseRoom = { openedChatRoom = null })
                                 Tab.SETTINGS -> SettingsScreen(
                                     themeMode = themeMode,
-                                    onThemeChange = { themeMode = it },
+                                    onThemeChange = { themeMode = it; UserStore.setThemeMode(context, it.name) },
                                     onCheckUpdates = { checkUpdates(true) },
                                     onOpenDataStorage = { showDataStorage = true },
                                     onOpenSaved = { showSaved = true },

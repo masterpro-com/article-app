@@ -95,6 +95,20 @@ import online.uzarticle.edu.data.ArticleApi
 import online.uzarticle.edu.data.ChatMessage
 import online.uzarticle.edu.data.ChatRoom
 import online.uzarticle.edu.data.UserStore
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.BrandEmerald
 import online.uzarticle.edu.ui.theme.floatingGlassChip
@@ -319,16 +333,8 @@ fun ChatScreen(
             }
         }
 
-        // Floating Glass Folder Tabs Capsule
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp)
-                .floatingGlassPill(shape = RoundedCornerShape(22.dp), elevation = 5.dp)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 6.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+        // Sliding Liquid-Glass Folder Tabs Capsule
+        val folderTabs = remember {
             listOf(
                 "all" to "All Chats",
                 "dm" to "Direct",
@@ -336,20 +342,96 @@ fun ChatScreen(
                 "bot" to "Bots",
                 "support" to "Support",
                 "channel" to "Channels"
-            ).forEach { (key, label) ->
-                val selected = selectedFilter == key
+            )
+        }
+        val tabBounds = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
+        val density = LocalDensity.current
+        val isDarkTabs = isSystemInDarkTheme()
+        val activeBounds = tabBounds[selectedFilter]
+        val targetX = with(density) { (activeBounds?.first ?: 0f).toDp() }
+        val targetW = with(density) { (activeBounds?.second ?: 0f).toDp() }
+        val animX by animateDpAsState(
+            targetValue = targetX,
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
+            label = "chatTabX"
+        )
+        val animW by animateDpAsState(
+            targetValue = targetW,
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
+            label = "chatTabW"
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .floatingGlassPill(shape = RoundedCornerShape(22.dp), elevation = 5.dp)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 6.dp, vertical = 5.dp)
+        ) {
+            if (activeBounds != null && targetW > 0.dp) {
+                val chipShape = RoundedCornerShape(17.dp)
                 Box(
                     modifier = Modifier
-                        .floatingGlassChip(selected = selected, accent = BrandBlue, shape = RoundedCornerShape(17.dp))
-                        .clickable { selectedFilter = key }
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                        .matchParentSize()
                 ) {
-                    Text(
-                        text = label,
-                        fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) BrandBlue else MaterialTheme.colorScheme.onSurfaceVariant
+                    Box(
+                        modifier = Modifier
+                            .offset(x = animX)
+                            .width(animW)
+                            .height(31.dp)
+                            .clip(chipShape)
+                            .background(BrandBlue.copy(alpha = if (isDarkTabs) 0.28f else 0.16f), chipShape)
+                            .border(
+                                width = 0.8.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(
+                                        BrandBlue.copy(alpha = if (isDarkTabs) 0.55f else 0.36f),
+                                        BrandBlue.copy(alpha = if (isDarkTabs) 0.18f else 0.10f)
+                                    )
+                                ),
+                                shape = chipShape
+                            )
                     )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                folderTabs.forEach { (key, label) ->
+                    val selected = selectedFilter == key
+                    val labelColor by animateColorAsState(
+                        targetValue = if (selected) BrandBlue else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = tween(180),
+                        label = "chatTabColor"
+                    )
+                    val chipInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .height(31.dp)
+                            .onGloballyPositioned { coords ->
+                                val x = coords.positionInParent().x
+                                val w = coords.size.width.toFloat()
+                                if (tabBounds[key]?.first != x || tabBounds[key]?.second != w) {
+                                    tabBounds[key] = x to w
+                                }
+                            }
+                            .clip(RoundedCornerShape(17.dp))
+                            .clickable(
+                                interactionSource = chipInteraction,
+                                indication = null
+                            ) { selectedFilter = key }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = labelColor,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

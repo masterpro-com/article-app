@@ -363,4 +363,13 @@ object UserStore {
 
     fun getSavedVocabCount(ctx: Context): Int =
         runCatching { JSONArray(prefs(ctx).getString(KEY_SAVED_VOCAB, "[]") ?: "[]").length() }.getOrDefault(0)
+
+    private const val KEY_THEME_MODE = "theme_mode"
+
+    fun getThemeMode(ctx: Context): String =
+        prefs(ctx).getString(KEY_THEME_MODE, "SYSTEM") ?: "SYSTEM"
+
+    fun setThemeMode(ctx: Context, modeName: String) {
+        prefs(ctx).edit().putString(KEY_THEME_MODE, modeName).apply()
+    }
 }

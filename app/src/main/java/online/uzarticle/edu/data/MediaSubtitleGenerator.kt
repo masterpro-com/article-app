@@ -75,7 +75,8 @@ object MediaSubtitleGenerator {
         mediaFile: File,
         lang: String,
         onProgress: (Int) -> Unit,
-        onLinesUpdated: (List<SubtitleLine>) -> Unit
+        onLinesUpdated: (List<SubtitleLine>) -> Unit,
+        shouldStop: (() -> Boolean)? = null
     ): Result<List<SubtitleLine>> {
         val loadRes = TinyAsrEngine.ensureLoaded(context)
         if (loadRes.isFailure) return Result.failure(loadRes.exceptionOrNull() ?: IllegalStateException("Subtitles are unavailable on this device."))
@@ -139,6 +140,9 @@ object MediaSubtitleGenerator {
 
             var lastPct = -1
             while (!outputDone) {
+                if (shouldStop?.invoke() == true) {
+                    break
+                }
                 if (!inputDone) {
                     val inIdx = decoder.dequeueInputBuffer(10_000)
                     if (inIdx >= 0) {

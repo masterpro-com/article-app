@@ -64,6 +64,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import online.uzarticle.edu.ui.components.GlassTextToolbarContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -505,6 +506,17 @@ fun ArticleReaderScreen(
         ) {
             Text(article.level.uppercase(), color = BrandEmerald, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
+            GlassTextToolbarContainer(
+                articleTitle = article.title,
+                onHighlight = { text, colorKey ->
+                    UserStore.addHighlight(context, article.id, text, colorKey)
+                    highlights = UserStore.getHighlights(context, article.id)
+                },
+                onTranslate = { text ->
+                    explainText = text
+                    showExplainSheet = true
+                }
+            ) {
             SelectionContainer {
                 Column {
                     Text(article.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -748,6 +760,7 @@ fun ArticleReaderScreen(
                         }
                     }
                 }
+            }
             }
 
             Spacer(Modifier.height(22.dp))
