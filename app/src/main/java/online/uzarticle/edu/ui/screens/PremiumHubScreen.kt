@@ -73,7 +73,7 @@ fun PremiumHubScreen(
 ) {
     val context = LocalContext.current
     val isPremium = remember { UserStore.isPremium(context) }
-    val displayName = remember { UserStore.getName(context).ifBlank { "Article Learner" } }
+    val displayName = remember { UserStore.getDisplayName(context).ifBlank { "Article Learner" } }
     val username = remember { UserStore.getUsername(context) }
     val avatarUrl = remember { UserStore.getAvatarUrl(context) }
     val handleText = if (username.isNotBlank()) "@$username" else "@learner"

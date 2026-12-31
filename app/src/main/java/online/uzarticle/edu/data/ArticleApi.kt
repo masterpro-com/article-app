@@ -1285,7 +1285,7 @@ object ArticleApi {
             onError("Sign in required.")
             return
         }
-        executor.execute {
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL("$BASE_URL/v1/me/appearance").openConnection() as HttpURLConnection).apply {
