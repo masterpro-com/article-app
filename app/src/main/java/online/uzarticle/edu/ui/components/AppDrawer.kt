@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -77,6 +78,7 @@ fun AppDrawerContent(
     onOpenSpeaking: () -> Unit,
     onOpenSubtitleStudio: () -> Unit = {},
     onOpenOfflineGames: () -> Unit = {},
+    onOpenPremium: () -> Unit = {},
     onOpenPdfLibrary: () -> Unit,
     onOpenSaved: () -> Unit,
     onOpenWallet: () -> Unit,
@@ -196,6 +198,7 @@ fun AppDrawerContent(
                 DrawerRow("Lucky Wheel", Icons.Rounded.Casino, onOpenWheel)
             }
             DrawerRow("Leaderboard", Icons.Rounded.EmojiEvents, onOpenLeaderboard)
+            DrawerRow("Article Edu Plus", Icons.Rounded.WorkspacePremium, onOpenPremium)
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),

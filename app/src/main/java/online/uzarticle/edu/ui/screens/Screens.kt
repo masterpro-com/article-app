@@ -179,6 +179,9 @@ import online.uzarticle.edu.data.MediaItem
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.components.ActionAnimIcon
 import online.uzarticle.edu.ui.components.RawGifIcon
+import online.uzarticle.edu.ui.components.AnimatedStatusBadge
+import online.uzarticle.edu.ui.components.AppearanceStore
+import online.uzarticle.edu.ui.components.ProfilePatternBackground
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.BrandEmerald
 import online.uzarticle.edu.ui.theme.ThemeMode
@@ -1710,6 +1713,10 @@ fun SettingsScreen(
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showPremiumDialog by remember { mutableStateOf(false) }
     val isVerified = remember { UserStore.isVerified(context) }
+    var appearanceTick by remember { mutableStateOf(0) }
+    val profileThemeId = remember(appearanceTick) { AppearanceStore.getTheme(context) }
+    val profilePatternId = remember(appearanceTick) { AppearanceStore.getPattern(context) }
+    val profileBadgeId = remember(appearanceTick) { AppearanceStore.getBadge(context) }
     val isPremiumUser = remember { UserStore.isPremium(context) }
     var premiumTheme by remember { mutableStateOf(if (UserStore.isPremium(context)) UserStore.getPremiumTheme(context) else "default") }
     var customStatus by remember { mutableStateOf(UserStore.getCustomStatus(context)) }
@@ -1746,12 +1753,21 @@ fun SettingsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(colors = activeColors)
-                    )
-                    .padding(horizontal = 18.dp, vertical = 22.dp)
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                if (isPremiumHero) {
+                    ProfilePatternBackground(
+                        themeId = profileThemeId,
+                        patternId = profilePatternId,
+                        modifier = Modifier.matchParentSize()
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(Brush.verticalGradient(colors = activeColors))
+                    )
+                }
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 22.dp)) {
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Box(modifier = Modifier.size(86.dp)) {
                             Box(
@@ -1819,6 +1835,14 @@ fun SettingsScreen(
                                 painter = painterResource(id = R.drawable.ic_telegram_verified),
                                 contentDescription = "Verified",
                                 modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        if (isPremiumHero && profileBadgeId != "none") {
+                            Spacer(Modifier.width(5.dp))
+                            AnimatedStatusBadge(
+                                badgeId = profileBadgeId,
+                                size = 18.dp,
+                                withHalo = true
                             )
                         }
                     }
