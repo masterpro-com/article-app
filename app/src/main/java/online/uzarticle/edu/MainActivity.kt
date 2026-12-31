@@ -136,6 +136,7 @@ import online.uzarticle.edu.ui.screens.WheelScreen
 import online.uzarticle.edu.ui.screens.WritingScreen
 import online.uzarticle.edu.ui.screens.VocabularyScreen
 import online.uzarticle.edu.ui.screens.PdfLibraryScreen
+import online.uzarticle.edu.ui.screens.OfflineGamesScreen
 import online.uzarticle.edu.ui.screens.SubtitleStudioScreen
 import online.uzarticle.edu.ui.screens.WritingCheckScreen
 import online.uzarticle.edu.ui.screens.SavedScreen
@@ -298,6 +299,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var showVocabulary by remember { mutableStateOf(false) }
     var showPdfLibrary by remember { mutableStateOf(false) }
     var showSubtitleStudio by remember { mutableStateOf(false) }
+    var showOfflineGames by remember { mutableStateOf(false) }
     var showLearnHub by remember { mutableStateOf(false) }
     var showSecurityDevices by remember { mutableStateOf(false) }
     var remoteConfig by remember { mutableStateOf(RemoteAppConfig()) }
@@ -344,7 +346,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showWritingCheck || showVocabulary || showPdfLibrary || showSubtitleStudio || showLearnHub || showSecurityDevices
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showWritingCheck || showVocabulary || showPdfLibrary || showSubtitleStudio || showOfflineGames || showLearnHub || showSecurityDevices
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
@@ -365,6 +367,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         showVocabulary = false
         showPdfLibrary = false
         showSubtitleStudio = false
+        showOfflineGames = false
         showLearnHub = false
         showSecurityDevices = false
     }
@@ -393,6 +396,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     onOpenSpeaking = { drawerScope.launch { drawerState.close() }; showSpeaking = true },
                     onOpenPdfLibrary = { drawerScope.launch { drawerState.close() }; showPdfLibrary = true },
                     onOpenSubtitleStudio = { drawerScope.launch { drawerState.close() }; showSubtitleStudio = true },
+                    onOpenOfflineGames = { drawerScope.launch { drawerState.close() }; showOfflineGames = true },
                     onOpenSaved = { drawerScope.launch { drawerState.close() }; showSaved = true },
                     onOpenWallet = { drawerScope.launch { drawerState.close() }; showWallet = true },
                     onOpenLeaderboard = { drawerScope.launch { drawerState.close() }; showLeaderboard = true },
@@ -621,6 +625,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     showVocabulary -> "vocabulary"
                     showPdfLibrary -> "pdf_library"
                     showSubtitleStudio -> "subtitle_studio"
+                    showOfflineGames -> "offline_games"
                     showLearnHub -> "learn_hub"
                     showSecurityDevices -> "security_devices"
                     else -> "tabs"
@@ -667,6 +672,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                         key == "vocabulary" -> VocabularyScreen(onBack = { showVocabulary = false })
                         key == "pdf_library" -> PdfLibraryScreen(onBack = { showPdfLibrary = false })
                         key == "subtitle_studio" -> SubtitleStudioScreen(onBack = { showSubtitleStudio = false })
+                        key == "offline_games" -> OfflineGamesScreen(onBack = { showOfflineGames = false })
                         key == "security_devices" -> SecurityDevicesScreen(
                             onBack = { showSecurityDevices = false },
                             onAccountDeleted = { showSecurityDevices = false; onSignedOut() }
