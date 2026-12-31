@@ -137,6 +137,7 @@ import online.uzarticle.edu.ui.screens.WritingScreen
 import online.uzarticle.edu.ui.screens.VocabularyScreen
 import online.uzarticle.edu.ui.screens.PdfLibraryScreen
 import online.uzarticle.edu.ui.screens.OfflineGamesScreen
+import online.uzarticle.edu.ui.screens.EmojiCreatorScreen
 import online.uzarticle.edu.ui.screens.PremiumHubScreen
 import online.uzarticle.edu.ui.screens.SubtitleStudioScreen
 import online.uzarticle.edu.ui.screens.WritingCheckScreen
@@ -302,6 +303,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var showSubtitleStudio by remember { mutableStateOf(false) }
     var showOfflineGames by remember { mutableStateOf(false) }
     var showPremium by remember { mutableStateOf(false) }
+    var showEmojiCreator by remember { mutableStateOf(false) }
     var showLearnHub by remember { mutableStateOf(false) }
     var showSecurityDevices by remember { mutableStateOf(false) }
     var remoteConfig by remember { mutableStateOf(RemoteAppConfig()) }
@@ -348,7 +350,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showWritingCheck || showVocabulary || showPdfLibrary || showSubtitleStudio || showOfflineGames || showPremium || showLearnHub || showSecurityDevices
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showWritingCheck || showVocabulary || showPdfLibrary || showSubtitleStudio || showOfflineGames || showPremium || showEmojiCreator || showLearnHub || showSecurityDevices
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
@@ -371,6 +373,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         showSubtitleStudio = false
         showOfflineGames = false
         showPremium = false
+        showEmojiCreator = false
         showLearnHub = false
         showSecurityDevices = false
     }
@@ -401,6 +404,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     onOpenSubtitleStudio = { drawerScope.launch { drawerState.close() }; showSubtitleStudio = true },
                     onOpenOfflineGames = { drawerScope.launch { drawerState.close() }; showOfflineGames = true },
                     onOpenPremium = { drawerScope.launch { drawerState.close() }; showPremium = true },
+                    onOpenEmojiCreator = { drawerScope.launch { drawerState.close() }; showEmojiCreator = true },
                     onOpenSaved = { drawerScope.launch { drawerState.close() }; showSaved = true },
                     onOpenWallet = { drawerScope.launch { drawerState.close() }; showWallet = true },
                     onOpenLeaderboard = { drawerScope.launch { drawerState.close() }; showLeaderboard = true },
@@ -631,6 +635,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     showSubtitleStudio -> "subtitle_studio"
                     showOfflineGames -> "offline_games"
                     showPremium -> "premium"
+                    showEmojiCreator -> "emoji_creator"
                     showLearnHub -> "learn_hub"
                     showSecurityDevices -> "security_devices"
                     else -> "tabs"
@@ -679,6 +684,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                         key == "subtitle_studio" -> SubtitleStudioScreen(onBack = { showSubtitleStudio = false })
                         key == "offline_games" -> OfflineGamesScreen(onBack = { showOfflineGames = false })
                         key == "premium" -> PremiumHubScreen(onBack = { showPremium = false })
+                        key == "emoji_creator" -> EmojiCreatorScreen(onBack = { showEmojiCreator = false })
                         key == "security_devices" -> SecurityDevicesScreen(
                             onBack = { showSecurityDevices = false },
                             onAccountDeleted = { showSecurityDevices = false; onSignedOut() }
@@ -729,6 +735,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenListening = { showListening = true },
                                     onOpenCards = { showCards = true },
                                     onOpenProfile = { openedProfileAuthor = it },
+                                    onOpenEmojiCreator = { showEmojiCreator = true },
                                     onOpenLearnHub = { showLearnHub = true },
                                     announcementTitle = remoteConfig.announcement.title,
                                     announcementBody = remoteConfig.announcement.body,

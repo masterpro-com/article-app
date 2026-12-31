@@ -14,6 +14,7 @@ import coil.compose.AsyncImage
 
 import androidx.compose.material.icons.rounded.WorkspacePremium
 
+import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Language
@@ -182,6 +183,8 @@ import online.uzarticle.edu.ui.components.RawGifIcon
 import online.uzarticle.edu.ui.components.AnimatedStatusBadge
 import online.uzarticle.edu.ui.components.AppearanceStore
 import online.uzarticle.edu.ui.components.ProfilePatternBackground
+import online.uzarticle.edu.ui.components.StatusPickerPopup
+import online.uzarticle.edu.data.CustomEmojiPackStore
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.BrandEmerald
 import online.uzarticle.edu.ui.theme.ThemeMode
@@ -1697,7 +1700,8 @@ fun SettingsScreen(
     onOpenVocabulary: () -> Unit = {},
     onOpenPdfLibrary: () -> Unit = {},
     onOpenLearnHub: () -> Unit = {},
-    onOpenSecurityDevices: () -> Unit = {}
+    onOpenSecurityDevices: () -> Unit = {},
+    onOpenEmojiCreator: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var displayName by remember { mutableStateOf(UserStore.getDisplayName(context).ifBlank { "Article Student" }) }
@@ -1837,13 +1841,52 @@ fun SettingsScreen(
                                 modifier = Modifier.size(19.dp)
                             )
                         }
-                        if (isPremiumHero && profileBadgeId != "none") {
-                            Spacer(Modifier.width(5.dp))
-                            AnimatedStatusBadge(
-                                badgeId = profileBadgeId,
-                                size = 18.dp,
-                                withHalo = true
-                            )
+                        var statusPopupOpen by remember { mutableStateOf(false) }
+                        val badgeExpired = remember(appearanceTick) { CustomEmojiPackStore.isBadgeExpired(context) }
+                        val effectiveBadgeId = if (badgeExpired) "none" else profileBadgeId
+                        if (isPremiumHero) {
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { statusPopupOpen = true }
+                            ) {
+                                if (effectiveBadgeId != "none") {
+                                    AnimatedStatusBadge(
+                                        badgeId = effectiveBadgeId,
+                                        size = 18.dp,
+                                        withHalo = true
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Rounded.AddCircleOutline,
+                                        contentDescription = "Set status",
+                                        tint = Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                StatusPickerPopup(
+                                    expanded = statusPopupOpen,
+                                    selectedBadgeId = effectiveBadgeId,
+                                    onDismiss = { statusPopupOpen = false },
+                                    onSelectBadge = { newBadgeId, expiresAtMs ->
+                                        AppearanceStore.save(context, profileThemeId, profilePatternId, newBadgeId)
+                                        CustomEmojiPackStore.setBadgeExpiry(context, expiresAtMs)
+                                        appearanceTick++
+                                        if (!newBadgeId.startsWith("user_")) {
+                                            ArticleApi.updateAppearance(
+                                                context = context,
+                                                theme = profileThemeId,
+                                                pattern = profilePatternId,
+                                                badge = newBadgeId,
+                                                onSuccess = {},
+                                                onError = {}
+                                            )
+                                        }
+                                    },
+                                    onOpenCreator = onOpenEmojiCreator
+                                )
+                            }
                         }
                     }
 

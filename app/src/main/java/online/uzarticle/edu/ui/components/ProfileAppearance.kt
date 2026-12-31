@@ -1,6 +1,12 @@
 package online.uzarticle.edu.ui.components
 
 import android.content.Context
+import java.io.File
+import online.uzarticle.edu.data.CustomEmojiPackStore
+import coil.compose.AsyncImage
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -24,6 +30,7 @@ import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -274,6 +281,21 @@ fun AnimatedStatusBadge(
     tintOverride: Color? = null,
     withHalo: Boolean = false
 ) {
+    val context = LocalContext.current
+    if (badgeId.startsWith("user_")) {
+        val ue = remember(badgeId) { CustomEmojiPackStore.findById(context, badgeId) }
+        if (ue != null) {
+            AsyncImage(
+                model = File(ue.previewPath),
+                contentDescription = ue.label,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(if (withHalo) size + 4.dp else size)
+                    .clip(CircleShape)
+            )
+            return
+        }
+    }
     val badge = AppearanceCatalog.badgeById(badgeId)
     val icon = badge.icon ?: return
 
