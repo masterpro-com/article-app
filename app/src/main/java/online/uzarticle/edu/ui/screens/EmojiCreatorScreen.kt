@@ -63,6 +63,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import online.uzarticle.edu.data.CustomEmojiPackStore
 import online.uzarticle.edu.ui.components.AppearanceStore
+import online.uzarticle.edu.ui.components.FirstRunMotionHint
 import online.uzarticle.edu.ui.theme.BrandBlue
 import java.io.File
 
@@ -110,6 +111,14 @@ fun EmojiCreatorScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item(key = "tip_emoji_studio") {
+                FirstRunMotionHint(
+                    tipKey = "tip_emoji_studio_v1",
+                    title = "Create Square Emojis",
+                    message = "Pick an image, GIF, or short video up to 10s to build your own status pack.",
+                    icon = Icons.Rounded.Movie
+                )
+            }
             item(key = "creator_card") {
                 Surface(
                     shape = RoundedCornerShape(22.dp),

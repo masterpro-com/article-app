@@ -121,6 +121,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import online.uzarticle.edu.data.ChatCacheStore
 import online.uzarticle.edu.ui.components.ChatCustomEmojiPicker
 import online.uzarticle.edu.ui.components.CombinedChatInputTransformation
+import online.uzarticle.edu.ui.components.FirstRunMotionHint
 import online.uzarticle.edu.ui.components.buildRichWithCustomEmoji
 import online.uzarticle.edu.ui.components.rememberCustomEmojiInlineContent
 import android.content.ClipData
@@ -1293,6 +1294,13 @@ private fun ChatRoomConversationScreen(
                         )
                     }
                 }
+                FirstRunMotionHint(
+                    tipKey = "tip_chat_v1",
+                    title = "Custom Emoji & Rich Text",
+                    message = "Tap the smile button for 32 custom emojis, or select text for Bold, Italic, and Spoiler.",
+                    icon = Icons.Rounded.SentimentSatisfied,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
                 val isPlusUser = remember { UserStore.isPremium(context) }
                 val keyboardController = LocalSoftwareKeyboardController.current
                 var showEmojiPicker by remember { mutableStateOf(false) }

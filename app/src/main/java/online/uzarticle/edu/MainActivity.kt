@@ -735,7 +735,6 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenListening = { showListening = true },
                                     onOpenCards = { showCards = true },
                                     onOpenProfile = { openedProfileAuthor = it },
-                                    onOpenEmojiCreator = { showEmojiCreator = true },
                                     onOpenLearnHub = { showLearnHub = true },
                                     announcementTitle = remoteConfig.announcement.title,
                                     announcementBody = remoteConfig.announcement.body,
@@ -775,6 +774,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenPdfLibrary = { showPdfLibrary = true },
                                     onOpenLearnHub = { showLearnHub = true },
                                     onOpenSecurityDevices = { showSecurityDevices = true },
+                                    onOpenEmojiCreator = { showEmojiCreator = true },
                                     biometricAvailable = biometricAvailable,
                                     onSignedOut = onSignedOut
                                 )

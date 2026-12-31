@@ -183,6 +183,7 @@ import online.uzarticle.edu.ui.components.RawGifIcon
 import online.uzarticle.edu.ui.components.AnimatedStatusBadge
 import online.uzarticle.edu.ui.components.AppearanceStore
 import online.uzarticle.edu.ui.components.ProfilePatternBackground
+import online.uzarticle.edu.ui.components.FirstRunMotionHint
 import online.uzarticle.edu.ui.components.StatusPickerPopup
 import online.uzarticle.edu.data.CustomEmojiPackStore
 import online.uzarticle.edu.ui.theme.BrandBlue
@@ -1752,6 +1753,14 @@ fun SettingsScreen(
         contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        item(key = "tip_profile_status") {
+            FirstRunMotionHint(
+                tipKey = "tip_profile_status_v1",
+                title = "Live Profile Status",
+                message = "Tap the icon beside your name to switch emoji status, set a timer, or create square packs.",
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+            )
+        }
         // ── Hero Gradient Profile Card ────────────────────────────────────
         item(key = "hero_profile") {
             Box(
