@@ -426,6 +426,54 @@ object ArticleApi {
         )
     }
 
+
+    fun editChatMessage(
+        context: Context,
+        roomId: String,
+        messageId: String,
+        text: String,
+        onResult: (ChatMessage?) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val token = UserStore.getToken(context)
+        if (token.isBlank()) {
+            onError("Sign in required.")
+            return
+        }
+        exec.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                val payload = JSONObject().put("text", text).toString().toByteArray(Charsets.UTF_8)
+                conn = (URL("$BASE_URL/v1/chats/$roomId/messages/$messageId").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "PATCH"
+                    connectTimeout = 10_000
+                    readTimeout = 15_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Authorization", "Bearer $token")
+                }
+                conn.outputStream.use { it.write(payload) }
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.readText().orEmpty()
+                if (code !in 200..299) {
+                    val errText = runCatching { JSONObject(body).optString("error") }.getOrNull()
+                        .orEmpty().ifBlank { "Could not edit message." }
+                    main.post { onError(errText) }
+                    return@execute
+                }
+                val msgObj = runCatching { JSONObject(body).optJSONObject("message") }.getOrNull()
+                val updated = msgObj?.let { parseSingleMessage(it) }
+                main.post { onResult(updated) }
+            } catch (e: Exception) {
+                main.post { onError(friendlyError(e, "Could not edit message.")) }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
     fun parseAuthUser(rawJson: String): AuthUser? {
         return try {
             val u = JSONObject(rawJson).optJSONObject("user") ?: return null

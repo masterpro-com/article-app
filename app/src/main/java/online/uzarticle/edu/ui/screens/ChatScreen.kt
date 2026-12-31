@@ -115,6 +115,17 @@ import online.uzarticle.edu.ui.components.RichFormatToolbarContainer
 import online.uzarticle.edu.ui.components.RichFormatVisualTransformation
 import online.uzarticle.edu.ui.components.applyRichFormat
 import online.uzarticle.edu.ui.components.buildRichAnnotatedText
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.BrandEmerald
 import online.uzarticle.edu.ui.theme.floatingGlassChip
@@ -695,6 +706,45 @@ fun ChatScreen(
                     }
                 }
             }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Reply") },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = null) },
+                    onClick = { menuOpen = false; onReply() }
+                )
+                if (isMine) {
+                    DropdownMenuItem(
+                        text = { Text("Edit") },
+                        leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                        onClick = { menuOpen = false; onEdit() }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("Copy") },
+                    leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("Message", bodyText))
+                        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Share") },
+                    leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, bodyText)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Share message"))
+                    }
+                )
+            }
         }
     }
 }
@@ -777,6 +827,29 @@ private fun TelegramChatRow(room: ChatRoom, onClick: () -> Unit) {
     }
 }
 
+private const val REPLY_PREFIX = "\u2063reply:"
+private const val REPLY_SEP = "\u2063\n"
+
+private fun encodeReply(replyTo: ChatMessage?, body: String): String {
+    if (replyTo == null) return body
+    val cleanAuthor = replyTo.senderName.ifBlank { "User" }.replace("|", " ").take(36)
+    val (_, rawBody) = decodeReply(replyTo.text)
+    val snippet = rawBody.replace("\n", " ").replace("|", " ").trim().take(80)
+    return "${REPLY_PREFIX}${cleanAuthor}|${snippet}${REPLY_SEP}$body"
+}
+
+private fun decodeReply(full: String): Pair<Pair<String, String>?, String> {
+    if (!full.startsWith(REPLY_PREFIX)) return null to full
+    val endIdx = full.indexOf(REPLY_SEP)
+    if (endIdx < 0) return null to full
+    val meta = full.substring(REPLY_PREFIX.length, endIdx)
+    val pipeIdx = meta.indexOf('|')
+    if (pipeIdx < 0) return null to full.substring(endIdx + REPLY_SEP.length)
+    val author = meta.substring(0, pipeIdx)
+    val snippet = meta.substring(pipeIdx + 1)
+    return (author to snippet) to full.substring(endIdx + REPLY_SEP.length)
+}
+
 @Composable
 private fun ChatRoomConversationScreen(
     room: ChatRoom,
@@ -786,6 +859,8 @@ private fun ChatRoomConversationScreen(
     val style = roomStyle(room)
     var messages by remember(room.id) { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var draft by remember(room.id) { mutableStateOf(TextFieldValue("")) }
+    var replyToMsg by remember(room.id) { mutableStateOf<ChatMessage?>(null) }
+    var editingMsg by remember(room.id) { mutableStateOf<ChatMessage?>(null) }
     var sending by remember { mutableStateOf(false) }
     var loading by remember(room.id) { mutableStateOf(true) }
     var errorMsg by remember(room.id) { mutableStateOf<String?>(null) }
@@ -927,18 +1002,55 @@ private fun ChatRoomConversationScreen(
     fun sendText(text: String) {
         val clean = text.trim()
         if (clean.isEmpty() || sending) return
+        val editTarget = editingMsg
+        if (editTarget != null) {
+            sending = true
+            val (origQuote, _) = decodeReply(editTarget.text)
+            val rebuilt = if (origQuote != null) {
+                "${REPLY_PREFIX}${origQuote.first}|${origQuote.second}${REPLY_SEP}$clean"
+            } else clean
+            draft = TextFieldValue("")
+            editingMsg = null
+            ArticleApi.editChatMessage(
+                context = context,
+                roomId = room.id,
+                messageId = editTarget.id,
+                text = rebuilt,
+                onResult = { updated ->
+                    if (updated != null) {
+                        messages = messages.map { if (it.id == updated.id) updated else it }
+                    } else {
+                        messages = messages.map { if (it.id == editTarget.id) it.copy(text = rebuilt) else it }
+                    }
+                    sending = false
+                    Toast.makeText(context, "Message updated", Toast.LENGTH_SHORT).show()
+                },
+                onError = { err ->
+                    sending = false
+                    editingMsg = editTarget
+                    draft = TextFieldValue(clean, TextRange(clean.length))
+                    Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                }
+            )
+            return
+        }
+
         sending = true
+        val payloadText = encodeReply(replyToMsg, clean)
+        val prevReply = replyToMsg
+        replyToMsg = null
         draft = TextFieldValue("")
         ArticleApi.sendChatMessage(
             context = context,
             roomId = room.id,
-            text = clean,
+            text = payloadText,
             onResult = { msg ->
                 if (msg != null) messages = messages + msg
                 sending = false
             },
             onError = { err ->
                 sending = false
+                replyToMsg = prevReply
                 draft = TextFieldValue(clean, TextRange(clean.length))
                 Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
             },
@@ -1118,7 +1230,20 @@ private fun ChatRoomConversationScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(messages, key = { it.id }) { msg ->
-                            TelegramBubble(msg = msg, accent = style.accent)
+                            TelegramBubble(
+                                msg = msg,
+                                accent = style.accent,
+                                onReply = {
+                                    editingMsg = null
+                                    replyToMsg = msg
+                                },
+                                onEdit = {
+                                    replyToMsg = null
+                                    editingMsg = msg
+                                    val (_, bodyOnly) = decodeReply(msg.text)
+                                    draft = TextFieldValue(bodyOnly, TextRange(bodyOnly.length))
+                                }
+                            )
                         }
                     }
                 }
@@ -1128,6 +1253,54 @@ private fun ChatRoomConversationScreen(
         // Telegram-style floating input bar with Voice-to-Text
         Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxWidth()) {
+                val activeReply = replyToMsg
+                val activeEdit = editingMsg
+                if (activeReply != null || activeEdit != null) {
+                    val isEditBanner = activeEdit != null
+                    val (_, previewRaw) = decodeReply((activeEdit ?: activeReply)!!.text)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(BrandBlue.copy(alpha = 0.10f))
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (isEditBanner) Icons.Rounded.Edit else Icons.AutoMirrored.Rounded.Reply,
+                            contentDescription = null,
+                            tint = BrandBlue,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isEditBanner) "Editing message" else "Reply to ${activeReply?.senderName?.ifBlank { "User" }}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandBlue
+                            )
+                            Text(
+                                text = previewRaw.replace("\n", " "),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                replyToMsg = null
+                                if (isEditBanner) {
+                                    editingMsg = null
+                                    draft = TextFieldValue("")
+                                }
+                            },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Cancel", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
                 if (isRecording || voicePreparing) {
                     Row(
                         modifier = Modifier
@@ -1264,7 +1437,7 @@ private fun ChatRoomConversationScreen(
                             )
                         } else {
                             Icon(
-                                Icons.AutoMirrored.Rounded.Send,
+                                if (editingMsg != null) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.Send,
                                 contentDescription = "Send",
                                 tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
@@ -1278,7 +1451,15 @@ private fun ChatRoomConversationScreen(
 }
 
 @Composable
-private fun TelegramBubble(msg: ChatMessage, accent: Color) {
+private fun TelegramBubble(
+    msg: ChatMessage,
+    accent: Color,
+    onReply: () -> Unit = {},
+    onEdit: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    var menuOpen by remember(msg.id) { mutableStateOf(false) }
+    val (replyQuote, bodyText) = remember(msg.text) { decodeReply(msg.text) }
     val isMine = msg.isMine
     val bubbleShape = if (isMine) {
         RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp)
@@ -1290,10 +1471,10 @@ private fun TelegramBubble(msg: ChatMessage, accent: Color) {
     val metaFg = if (isMine) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
 
     var spoilerRevealed by remember(msg.id) { mutableStateOf(false) }
-    val hasSpoiler = remember(msg.text) { msg.text.contains("||") }
-    val richMsg = remember(msg.text, spoilerRevealed, isMine) {
+    val hasSpoiler = remember(bodyText) { bodyText.contains("||") }
+    val richMsg = remember(bodyText, spoilerRevealed, isMine) {
         buildRichAnnotatedText(
-            raw = msg.text,
+            raw = bodyText,
             revealSpoilers = spoilerRevealed,
             spoilerBg = if (isMine) Color.White.copy(alpha = 0.36f) else Color(0xFF64748B).copy(alpha = 0.45f),
             monoBg = if (isMine) Color.White.copy(alpha = 0.18f) else Color(0xFF64748B).copy(alpha = 0.18f)
@@ -1309,7 +1490,13 @@ private fun TelegramBubble(msg: ChatMessage, accent: Color) {
                 .widthIn(max = 290.dp)
                 .clip(bubbleShape)
                 .background(bubbleBg)
-                .clickable(enabled = hasSpoiler) { spoilerRevealed = !spoilerRevealed }
+                .clickable {
+                    if (hasSpoiler && !spoilerRevealed) {
+                        spoilerRevealed = true
+                    } else {
+                        menuOpen = true
+                    }
+                }
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Column {
@@ -1321,6 +1508,41 @@ private fun TelegramBubble(msg: ChatMessage, accent: Color) {
                         color = accent
                     )
                     Spacer(Modifier.height(1.dp))
+                }
+                if (replyQuote != null) {
+                    Row(
+                        modifier = Modifier
+                            .padding(bottom = 5.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isMine) Color.White.copy(alpha = 0.16f) else accent.copy(alpha = 0.12f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .height(26.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (isMine) Color.White else accent)
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Column {
+                            Text(
+                                text = replyQuote.first,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isMine) Color.White else accent,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = replyQuote.second,
+                                fontSize = 11.sp,
+                                color = if (isMine) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
                 Text(
                     text = richMsg,

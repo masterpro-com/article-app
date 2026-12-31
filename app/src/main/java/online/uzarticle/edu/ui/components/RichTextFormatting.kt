@@ -57,6 +57,12 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import online.uzarticle.edu.ui.theme.BrandBlue
@@ -277,18 +283,39 @@ fun RichFormatToolbarContainer(
         }
 
         if (menuVisible) {
-            val menuW = if (showFormatSubmenu) 196.dp else 260.dp
-            val wPx = with(density) { menuW.roundToPx() }
-            val hPx = with(density) { (if (showFormatSubmenu) 232.dp else 56.dp).roundToPx() }
-            val padPx = with(density) { 8.dp.roundToPx() }
-
-            val rawX = (anchorRect.center.x - wPx / 2f).roundToInt()
-            val maxX = (boxW - wPx - padPx).coerceAtLeast(padPx)
-            val clampedX = rawX.coerceIn(padPx, maxX)
-            val clampedY = (anchorRect.top.roundToInt() - hPx - padPx).coerceAtLeast(-hPx - 8)
-
-            Box(
-                modifier = Modifier.offset { IntOffset(clampedX, clampedY) }
+            val padPx = with(density) { 10.dp.roundToPx() }
+            val posProvider = remember(anchorRect, padPx) {
+                object : PopupPositionProvider {
+                    override fun calculatePosition(
+                        anchorBounds: IntRect,
+                        windowSize: IntSize,
+                        layoutDirection: LayoutDirection,
+                        popupContentSize: IntSize
+                    ): IntOffset {
+                        val centerX = anchorBounds.left + anchorRect.center.x.roundToInt()
+                        val rawX = centerX - popupContentSize.width / 2
+                        val maxX = (windowSize.width - popupContentSize.width - padPx).coerceAtLeast(padPx)
+                        val x = rawX.coerceIn(padPx, maxX)
+                        val rawY = anchorBounds.top - popupContentSize.height - padPx
+                        val y = if (rawY >= padPx) rawY else (anchorBounds.bottom + padPx).coerceAtMost(
+                            (windowSize.height - popupContentSize.height - padPx).coerceAtLeast(padPx)
+                        )
+                        return IntOffset(x, y)
+                    }
+                }
+            }
+            Popup(
+                popupPositionProvider = posProvider,
+                onDismissRequest = {
+                    menuVisible = false
+                    showFormatSubmenu = false
+                },
+                properties = PopupProperties(
+                    focusable = false,
+                    dismissOnBackPress = true,
+                    dismissOnClickOutside = true,
+                    clippingEnabled = false
+                )
             ) {
                 IosGlassReveal(visible = menuVisible) {
                     if (!showFormatSubmenu) {
