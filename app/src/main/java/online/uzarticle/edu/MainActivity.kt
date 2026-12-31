@@ -1,5 +1,9 @@
 package online.uzarticle.edu
 
+import androidx.compose.ui.graphics.Color
+import online.uzarticle.edu.ui.theme.BrandBlue
+import online.uzarticle.edu.ui.theme.floatingGlassPill
+
 import androidx.compose.foundation.layout.Arrangement
 
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,6 +41,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Article
@@ -66,6 +71,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import online.uzarticle.edu.ui.components.AppDrawerContent
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -410,13 +416,24 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
             },
             bottomBar = {
                 if (!showDetail) {
-                    Column {
+                    val isNavDark = themeMode == ThemeMode.DARK
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         val activeMedia = GlobalAudioPlayer.currentMedia
                         if (activeMedia != null) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .floatingGlassPill(
+                                        shape = RoundedCornerShape(22.dp),
+                                        dark = isNavDark,
+                                        elevation = 8.dp
+                                    )
                                     .clickable { openedMedia = activeMedia }
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -425,7 +442,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     painter = painterResource(id = R.drawable.article_logo),
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
+                                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
@@ -439,13 +456,14 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     Text(
                                         text = if (GlobalAudioPlayer.isPlaying) "Playing • Tap to open" else "Paused",
                                         fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 IconButton(onClick = { GlobalAudioPlayer.togglePlayPause() }) {
                                     Icon(
                                         imageVector = if (GlobalAudioPlayer.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                        contentDescription = "Play/Pause"
+                                        contentDescription = "Play/Pause",
+                                        tint = BrandBlue
                                     )
                                 }
                                 IconButton(onClick = { GlobalAudioPlayer.stop() }) {
@@ -453,22 +471,42 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                 }
                             }
                         }
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
-                        Tab.values().forEach { tab ->
-                            val selected = currentTab == tab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { currentTab = tab },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .floatingGlassPill(
+                                    shape = RoundedCornerShape(28.dp),
+                                    dark = isNavDark,
+                                    elevation = 10.dp
+                                )
+                        ) {
+                            NavigationBar(
+                                containerColor = Color.Transparent,
+                                tonalElevation = 0.dp
+                            ) {
+                                Tab.values().forEach { tab ->
+                                    val selected = currentTab == tab
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { currentTab = tab },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = BrandBlue,
+                                            selectedTextColor = BrandBlue,
+                                            indicatorColor = BrandBlue.copy(alpha = if (isNavDark) 0.24f else 0.14f),
+                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        ),
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = tab.label
+                                            )
+                                        },
+                                        label = { Text(tab.label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
                                     )
-                                },
-                                label = { Text(tab.label, fontSize = 11.sp) }
-                            )
+                                }
+                            }
                         }
-                    }
                     }
                 }
             }

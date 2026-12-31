@@ -97,6 +97,8 @@ import online.uzarticle.edu.data.ChatRoom
 import online.uzarticle.edu.data.UserStore
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.BrandEmerald
+import online.uzarticle.edu.ui.theme.floatingGlassChip
+import online.uzarticle.edu.ui.theme.floatingGlassPill
 
 private data class RoomStyle(
     val icon: ImageVector,
@@ -264,9 +266,8 @@ fun ChatScreen(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(21.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                    .height(44.dp)
+                    .floatingGlassPill(shape = RoundedCornerShape(22.dp), elevation = 5.dp)
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -318,13 +319,15 @@ fun ChatScreen(
             }
         }
 
-        // Telegram Folder Tabs / Filter Chips
+        // Floating Glass Folder Tabs Capsule
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .floatingGlassPill(shape = RoundedCornerShape(22.dp), elevation = 5.dp)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             listOf(
                 "all" to "All Chats",
@@ -337,10 +340,7 @@ fun ChatScreen(
                 val selected = selectedFilter == key
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            if (selected) BrandBlue else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                        )
+                        .floatingGlassChip(selected = selected, accent = BrandBlue, shape = RoundedCornerShape(17.dp))
                         .clickable { selectedFilter = key }
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
@@ -348,7 +348,7 @@ fun ChatScreen(
                         text = label,
                         fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (selected) BrandBlue else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1070,8 +1070,7 @@ private fun ChatRoomConversationScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                            .floatingGlassPill(shape = RoundedCornerShape(24.dp), elevation = 4.dp)
                             .padding(horizontal = 16.dp, vertical = 11.dp)
                     ) {
                         if (draft.isEmpty()) {

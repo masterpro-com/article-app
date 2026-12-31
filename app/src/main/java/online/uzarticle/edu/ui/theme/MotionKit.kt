@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -95,6 +96,89 @@ fun Modifier.iosGlassSurface(
         .clip(shape)
         .background(fillBrush, shape)
         .border(width = 1.dp, brush = rimBrush, shape = shape)
+}
+
+
+/**
+ * Floating translucent glass capsule with soft depth shadow and thin specular rim highlight.
+ */
+fun Modifier.floatingGlassPill(
+    shape: Shape = RoundedCornerShape(26.dp),
+    dark: Boolean? = null,
+    elevation: Dp = 10.dp
+): Modifier = composed {
+    val isDark = dark ?: isSystemInDarkTheme()
+    val fillBrush = if (isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF1E293B).copy(alpha = 0.80f),
+                Color(0xFF0F172A).copy(alpha = 0.88f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.88f),
+                Color(0xFFF1F5F9).copy(alpha = 0.82f)
+            )
+        )
+    }
+    val rimBrush = if (isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.24f),
+                Color.White.copy(alpha = 0.06f),
+                Color.White.copy(alpha = 0.12f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.96f),
+                Color(0xFFCBD5E1).copy(alpha = 0.35f),
+                Color.White.copy(alpha = 0.72f)
+            )
+        )
+    }
+    this
+        .shadow(
+            elevation = elevation,
+            shape = shape,
+            ambientColor = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.12f),
+            spotColor = if (isDark) Color.Black.copy(alpha = 0.50f) else Color(0xFF0F172A).copy(alpha = 0.14f)
+        )
+        .clip(shape)
+        .background(fillBrush, shape)
+        .border(width = 0.9.dp, brush = rimBrush, shape = shape)
+}
+
+/**
+ * Soft tinted glass highlight for active pill tabs / filter chips.
+ */
+fun Modifier.floatingGlassChip(
+    selected: Boolean,
+    accent: Color = BrandBlue,
+    shape: Shape = RoundedCornerShape(18.dp),
+    dark: Boolean? = null
+): Modifier = composed {
+    val isDark = dark ?: isSystemInDarkTheme()
+    val bg = when {
+        selected -> accent.copy(alpha = if (isDark) 0.28f else 0.16f)
+        else -> Color.Transparent
+    }
+    val rim = when {
+        selected -> Brush.verticalGradient(
+            listOf(
+                accent.copy(alpha = if (isDark) 0.55f else 0.38f),
+                accent.copy(alpha = if (isDark) 0.18f else 0.12f)
+            )
+        )
+        else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+    }
+    this
+        .clip(shape)
+        .background(bg, shape)
+        .border(width = if (selected) 0.8.dp else 0.dp, brush = rim, shape = shape)
 }
 
 /**
