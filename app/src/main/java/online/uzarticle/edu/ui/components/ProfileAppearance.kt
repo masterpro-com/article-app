@@ -138,6 +138,9 @@ object AppearanceStore {
     private const val KEY_THEME = "profile_theme"
     private const val KEY_PATTERN = "profile_pattern"
     private const val KEY_BADGE = "profile_badge"
+    private const val KEY_APP_PALETTE = "app_palette"
+    private const val KEY_CHAT_WALLPAPER = "chat_wallpaper"
+    private const val KEY_QUOTE_THEME = "quote_theme"
 
     fun getTheme(ctx: Context): String =
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_THEME, "ocean") ?: "ocean"
@@ -148,6 +151,15 @@ object AppearanceStore {
     fun getBadge(ctx: Context): String =
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_BADGE, "verified_star") ?: "verified_star"
 
+    fun getAppPalette(ctx: Context): String =
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_APP_PALETTE, "default") ?: "default"
+
+    fun getChatWallpaper(ctx: Context): String =
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_CHAT_WALLPAPER, "default") ?: "default"
+
+    fun getQuoteTheme(ctx: Context): String =
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_QUOTE_THEME, "editorial") ?: "editorial"
+
     fun save(ctx: Context, theme: String, pattern: String, badge: String) {
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
             .edit()
@@ -155,6 +167,18 @@ object AppearanceStore {
             .putString(KEY_PATTERN, pattern)
             .putString(KEY_BADGE, badge)
             .apply()
+    }
+
+    fun saveAppPalette(ctx: Context, palette: String) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(KEY_APP_PALETTE, palette).apply()
+    }
+
+    fun saveChatWallpaper(ctx: Context, wallpaper: String) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(KEY_CHAT_WALLPAPER, wallpaper).apply()
+    }
+
+    fun saveQuoteTheme(ctx: Context, quoteTheme: String) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(KEY_QUOTE_THEME, quoteTheme).apply()
     }
 }
 

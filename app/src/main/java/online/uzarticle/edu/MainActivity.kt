@@ -580,7 +580,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                 }
                             }
                         }
-                        val tabs = remember { Tab.values() }
+                        val tabs = remember { listOf(Tab.HOME, Tab.ARTICLES, Tab.CHAT, Tab.SETTINGS) }
                         val selectedIdx = tabs.indexOf(currentTab).coerceAtLeast(0)
                         BoxWithConstraints(
                             modifier = Modifier
@@ -629,7 +629,6 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     .fillMaxHeight()
                                     .clip(pillShape)
                                     .background(pillFill, pillShape)
-                                    .border(0.8.dp, pillRim, pillShape)
                             )
                             Row(
                                 modifier = Modifier.fillMaxSize(),

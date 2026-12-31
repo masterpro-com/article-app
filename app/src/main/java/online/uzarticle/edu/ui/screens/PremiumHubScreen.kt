@@ -167,7 +167,7 @@ private val PLUS_PERKS = listOf(
         title = "Quote-Card Themes",
         subtitle = "Extra editorial, dark glass, and gradient frames for shared quotes.",
         detail = "Highlight lines in any article and export stunning styled Quote-Cards tailored to your reading mood.",
-        status = "SOON",
+        status = "LIVE",
         icon = Icons.Rounded.Style,
         gradient = listOf(Color(0xFF4F46E5), Color(0xFF6366F1))
     ),
@@ -176,34 +176,25 @@ private val PLUS_PERKS = listOf(
         title = "Custom Chat Wallpapers",
         subtitle = "Personalize chat backgrounds and message bubble accents.",
         detail = "Apply custom color gradients and subtle patterns to your favorite direct messages and study rooms.",
-        status = "SOON",
+        status = "LIVE",
         icon = Icons.Rounded.ChatBubble,
         gradient = listOf(Color(0xFF2563EB), Color(0xFF3B82F6))
-    ),
-    PlusPerk(
-        id = "ai_limits",
-        title = "Expanded AI Limits",
-        subtitle = "Higher daily allowance for explanations and writing feedback.",
-        detail = "Study without hitting tight daily caps while free learners still enjoy everyday AI assistance.",
-        status = "SOON",
-        icon = Icons.Rounded.AutoAwesome,
-        gradient = listOf(Color(0xFF0EA5E9), Color(0xFF38BDF8))
     ),
     PlusPerk(
         id = "app_themes",
         title = "Exclusive App Themes",
         subtitle = "Midnight, Sepia, and Emerald frosted glass palettes.",
         detail = "Go beyond Day and Night modes with curated reading-friendly color themes across the whole app.",
-        status = "SOON",
+        status = "LIVE",
         icon = Icons.Rounded.ColorLens,
         gradient = listOf(Color(0xFF14B8A6), Color(0xFF2DD4BF))
     ),
     PlusPerk(
         id = "cloud_sync",
         title = "Cloud Pack Sync",
-        subtitle = "Keep highlights and custom emoji packs synced across devices.",
-        detail = "Access your custom packs, saved articles, and study progress seamlessly wherever you sign in.",
-        status = "SOON",
+        subtitle = "Automatic sync for custom emoji packs across your devices.",
+        detail = "Every custom square emoji you create automatically backs up and stays ready wherever you sign in.",
+        status = "LIVE",
         icon = Icons.Rounded.CloudSync,
         gradient = listOf(Color(0xFF10B981), Color(0xFF34D399))
     )
@@ -226,6 +217,9 @@ fun PremiumHubScreen(
     var selectedTheme by remember { mutableStateOf(AppearanceStore.getTheme(context)) }
     var selectedPattern by remember { mutableStateOf(AppearanceStore.getPattern(context)) }
     var selectedBadge by remember { mutableStateOf(AppearanceStore.getBadge(context)) }
+    var selectedPalette by remember { mutableStateOf(AppearanceStore.getAppPalette(context)) }
+    var selectedWallpaper by remember { mutableStateOf(AppearanceStore.getChatWallpaper(context)) }
+    var selectedQuoteTheme by remember { mutableStateOf(AppearanceStore.getQuoteTheme(context)) }
     var saving by remember { mutableStateOf(false) }
     var previewPerk by remember { mutableStateOf<PlusPerk?>(null) }
 
@@ -896,6 +890,156 @@ fun PremiumHubScreen(
                                     }
                                 }
                                 repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "studio_pickers") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = "Themes & Studio",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "App Reading Palette",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                Triple("default", "Default", Color(0xFF2563EB)),
+                                Triple("midnight", "Midnight", Color(0xFF0F172A)),
+                                Triple("sepia", "Sepia", Color(0xFFB45309)),
+                                Triple("emerald", "Emerald", Color(0xFF059669))
+                            ).forEach { (id, label, swatch) ->
+                                val active = selectedPalette == id
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (active) swatch.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    modifier = Modifier.clickable {
+                                        selectedPalette = id
+                                        AppearanceStore.saveAppPalette(context, id)
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(swatch))
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) swatch else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Chat Wallpaper",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                Triple("default", "Clean", Color(0xFF64748B)),
+                                Triple("aurora", "Aurora", Color(0xFF7C3AED)),
+                                Triple("ocean", "Ocean", Color(0xFF0284C7)),
+                                Triple("sunset", "Sunset", Color(0xFFDB2777))
+                            ).forEach { (id, label, swatch) ->
+                                val active = selectedWallpaper == id
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (active) swatch.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    modifier = Modifier.clickable {
+                                        selectedWallpaper = id
+                                        AppearanceStore.saveChatWallpaper(context, id)
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(swatch))
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) swatch else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Quote-Card Style",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                Triple("editorial", "Paper", Color(0xFF475569)),
+                                Triple("obsidian", "Obsidian", Color(0xFF1E293B)),
+                                Triple("royal", "Royal", Color(0xFF4F46E5)),
+                                Triple("sage", "Sage", Color(0xFF0D9488))
+                            ).forEach { (id, label, swatch) ->
+                                val active = selectedQuoteTheme == id
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (active) swatch.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    modifier = Modifier.clickable {
+                                        selectedQuoteTheme = id
+                                        AppearanceStore.saveQuoteTheme(context, id)
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(swatch))
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) swatch else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

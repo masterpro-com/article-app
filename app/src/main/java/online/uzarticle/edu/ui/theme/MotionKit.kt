@@ -94,7 +94,6 @@ fun Modifier.iosGlassSurface(
     this
         .clip(shape)
         .background(fillBrush, shape)
-        .border(width = 1.dp, brush = rimBrush, shape = shape)
 }
 
 
@@ -148,7 +147,6 @@ fun Modifier.floatingGlassPill(
         )
         .clip(shape)
         .background(fillBrush, shape)
-        .border(width = 0.9.dp, brush = rimBrush, shape = shape)
 }
 
 /**
@@ -177,7 +175,6 @@ fun Modifier.floatingGlassChip(
     this
         .clip(shape)
         .background(bg, shape)
-        .border(width = if (selected) 0.8.dp else 0.dp, brush = rim, shape = shape)
 }
 
 /**

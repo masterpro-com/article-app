@@ -147,8 +147,7 @@ fun FirstRunMotionHint(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             color = bg,
-            shadowElevation = 8.dp,
-            border = BorderStroke(1.2.dp, borderCol)
+            shadowElevation = 8.dp
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),

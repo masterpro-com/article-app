@@ -114,8 +114,7 @@ fun StatusPickerPopup(
                 .padding(top = 6.dp),
             shape = RoundedCornerShape(22.dp),
             color = panelBg,
-            shadowElevation = 14.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
+            shadowElevation = 14.dp
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 // Header with Create button & Close
