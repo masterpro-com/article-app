@@ -109,6 +109,12 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import online.uzarticle.edu.ui.components.RichFormatToolbarContainer
+import online.uzarticle.edu.ui.components.RichFormatVisualTransformation
+import online.uzarticle.edu.ui.components.applyRichFormat
+import online.uzarticle.edu.ui.components.buildRichAnnotatedText
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.BrandEmerald
 import online.uzarticle.edu.ui.theme.floatingGlassChip
@@ -779,7 +785,7 @@ private fun ChatRoomConversationScreen(
     val context = LocalContext.current
     val style = roomStyle(room)
     var messages by remember(room.id) { mutableStateOf<List<ChatMessage>>(emptyList()) }
-    var draft by remember(room.id) { mutableStateOf("") }
+    var draft by remember(room.id) { mutableStateOf(TextFieldValue("")) }
     var sending by remember { mutableStateOf(false) }
     var loading by remember(room.id) { mutableStateOf(true) }
     var errorMsg by remember(room.id) { mutableStateOf<String?>(null) }
@@ -811,7 +817,7 @@ private fun ChatRoomConversationScreen(
     fun beginVoiceInput() {
         if (isRecording || voicePreparing) return
         voicePreparing = true
-        voiceBaseDraft = draft.trim()
+        voiceBaseDraft = draft.text.trim()
         voiceCommitted = ""
         stopVoiceFlag.set(false)
         Thread {
@@ -876,8 +882,9 @@ private fun ChatRoomConversationScreen(
                             }
                             val live = listOf(voiceCommitted, ev.partial.orEmpty())
                                 .filter { it.isNotBlank() }.joinToString(" ").trim()
-                            draft = listOf(voiceBaseDraft, live)
+                            val combinedLive = listOf(voiceBaseDraft, live)
                                 .filter { it.isNotBlank() }.joinToString(" ").trim()
+                            draft = TextFieldValue(combinedLive, TextRange(combinedLive.length))
                         }
                     }
                 }
@@ -895,8 +902,9 @@ private fun ChatRoomConversationScreen(
                     else -> voiceCommitted
                 }.trim()
                 if (finalSpoken.isNotBlank()) {
-                    draft = listOf(voiceBaseDraft, finalSpoken)
+                    val combinedFinal = listOf(voiceBaseDraft, finalSpoken)
                         .filter { it.isNotBlank() }.joinToString(" ").trim()
+                    draft = TextFieldValue(combinedFinal, TextRange(combinedFinal.length))
                 }
                 isRecording = false
             }
@@ -920,7 +928,7 @@ private fun ChatRoomConversationScreen(
         val clean = text.trim()
         if (clean.isEmpty() || sending) return
         sending = true
-        draft = ""
+        draft = TextFieldValue("")
         ArticleApi.sendChatMessage(
             context = context,
             roomId = room.id,
@@ -931,7 +939,7 @@ private fun ChatRoomConversationScreen(
             },
             onError = { err ->
                 sending = false
-                draft = clean
+                draft = TextFieldValue(clean, TextRange(clean.length))
                 Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
             },
             onReply = { reply ->
@@ -1149,30 +1157,45 @@ private fun ChatRoomConversationScreen(
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .floatingGlassPill(shape = RoundedCornerShape(24.dp), elevation = 4.dp)
-                            .padding(horizontal = 16.dp, vertical = 11.dp)
-                    ) {
-                        if (draft.isEmpty()) {
-                            Text(
-                                "Message",
-                                fontSize = 15.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        BasicTextField(
-                            value = draft,
-                            onValueChange = { draft = it },
-                            maxLines = 4,
-                            textStyle = TextStyle(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 15.sp
-                            ),
-                            cursorBrush = SolidColor(BrandBlue),
-                            modifier = Modifier.fillMaxWidth()
+                    val richTransform = remember {
+                        RichFormatVisualTransformation(
+                            spoilerBg = Color(0xFF64748B).copy(alpha = 0.55f),
+                            monoBg = Color(0xFF64748B).copy(alpha = 0.18f)
                         )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        RichFormatToolbarContainer(
+                            onApplyFormat = { style ->
+                                draft = applyRichFormat(draft, style)
+                            }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .floatingGlassPill(shape = RoundedCornerShape(24.dp), elevation = 4.dp)
+                                    .padding(horizontal = 16.dp, vertical = 11.dp)
+                            ) {
+                                if (draft.text.isEmpty()) {
+                                    Text(
+                                        "Message",
+                                        fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                BasicTextField(
+                                    value = draft,
+                                    onValueChange = { draft = it },
+                                    maxLines = 4,
+                                    visualTransformation = richTransform,
+                                    textStyle = TextStyle(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 15.sp
+                                    ),
+                                    cursorBrush = SolidColor(BrandBlue),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.width(6.dp))
                     Box(
@@ -1221,7 +1244,7 @@ private fun ChatRoomConversationScreen(
                         }
                     }
                     Spacer(Modifier.width(6.dp))
-                    val canSend = draft.trim().isNotEmpty() && !sending
+                    val canSend = draft.text.trim().isNotEmpty() && !sending
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -1229,7 +1252,7 @@ private fun ChatRoomConversationScreen(
                             .background(if (canSend) BrandBlue else MaterialTheme.colorScheme.surfaceVariant)
                             .clickable(enabled = canSend) {
                                 if (isRecording) stopVoiceFlag.set(true)
-                                sendText(draft)
+                                sendText(draft.text)
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -1266,6 +1289,17 @@ private fun TelegramBubble(msg: ChatMessage, accent: Color) {
     val textFg = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
     val metaFg = if (isMine) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
 
+    var spoilerRevealed by remember(msg.id) { mutableStateOf(false) }
+    val hasSpoiler = remember(msg.text) { msg.text.contains("||") }
+    val richMsg = remember(msg.text, spoilerRevealed, isMine) {
+        buildRichAnnotatedText(
+            raw = msg.text,
+            revealSpoilers = spoilerRevealed,
+            spoilerBg = if (isMine) Color.White.copy(alpha = 0.36f) else Color(0xFF64748B).copy(alpha = 0.45f),
+            monoBg = if (isMine) Color.White.copy(alpha = 0.18f) else Color(0xFF64748B).copy(alpha = 0.18f)
+        )
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
@@ -1275,6 +1309,7 @@ private fun TelegramBubble(msg: ChatMessage, accent: Color) {
                 .widthIn(max = 290.dp)
                 .clip(bubbleShape)
                 .background(bubbleBg)
+                .clickable(enabled = hasSpoiler) { spoilerRevealed = !spoilerRevealed }
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Column {
@@ -1288,7 +1323,7 @@ private fun TelegramBubble(msg: ChatMessage, accent: Color) {
                     Spacer(Modifier.height(1.dp))
                 }
                 Text(
-                    text = msg.text,
+                    text = richMsg,
                     fontSize = 14.sp,
                     lineHeight = 19.sp,
                     color = textFg
