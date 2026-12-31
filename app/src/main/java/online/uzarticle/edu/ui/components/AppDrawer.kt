@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Casino
@@ -81,6 +82,8 @@ fun AppDrawerContent(
     onOpenOfflineGames: () -> Unit = {},
     onOpenPremium: () -> Unit = {},
     onOpenEmojiCreator: () -> Unit = {},
+    onOpenQuoteReel: () -> Unit = {},
+    onOpenFocusChallenge: () -> Unit = {},
     onOpenPdfLibrary: () -> Unit,
     onOpenSaved: () -> Unit,
     onOpenWallet: () -> Unit,
@@ -202,6 +205,8 @@ fun AppDrawerContent(
             DrawerRow("Leaderboard", Icons.Rounded.EmojiEvents, onOpenLeaderboard)
             DrawerRow("Article Edu Plus", Icons.Rounded.WorkspacePremium, onOpenPremium)
             DrawerRow("Emoji Studio", Icons.Rounded.EmojiEmotions, onOpenEmojiCreator)
+        DrawerRow("Quote-Reel Studio", Icons.Rounded.Style, onOpenQuoteReel)
+        DrawerRow("Zero-Scroll Focus", Icons.Rounded.Timer, onOpenFocusChallenge)
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),

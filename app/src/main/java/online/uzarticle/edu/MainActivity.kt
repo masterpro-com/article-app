@@ -143,6 +143,9 @@ import online.uzarticle.edu.ui.screens.PdfLibraryScreen
 import online.uzarticle.edu.ui.screens.OfflineGamesScreen
 import online.uzarticle.edu.ui.screens.EmojiCreatorScreen
 import online.uzarticle.edu.ui.screens.PremiumHubScreen
+import online.uzarticle.edu.ui.screens.QuoteReelScreen
+import online.uzarticle.edu.ui.screens.FocusChallengeScreen
+import online.uzarticle.edu.ui.screens.InAppBrowserScreen
 import online.uzarticle.edu.ui.screens.SubtitleStudioScreen
 import online.uzarticle.edu.ui.screens.WritingCheckScreen
 import online.uzarticle.edu.ui.screens.SavedScreen
@@ -379,6 +382,11 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var showOfflineGames by remember { mutableStateOf(false) }
     var showPremium by remember { mutableStateOf(false) }
     var showEmojiCreator by remember { mutableStateOf(false) }
+    var showQuoteReel by remember { mutableStateOf(false) }
+    var showFocusChallenge by remember { mutableStateOf(false) }
+    var inAppBrowserUrl by remember { mutableStateOf<String?>(null) }
+    var quoteReelQuote by remember { mutableStateOf("Consistency beats intensity every single day. Small reading habits compound into mastery.") }
+    var quoteReelSource by remember { mutableStateOf("Article Edu · Daily Reading") }
     var showLearnHub by remember { mutableStateOf(false) }
     var showSecurityDevices by remember { mutableStateOf(false) }
     var remoteConfig by remember { mutableStateOf(RemoteAppConfig()) }
@@ -425,7 +433,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showWritingCheck || showVocabulary || showPdfLibrary || showSubtitleStudio || showOfflineGames || showPremium || showEmojiCreator || showLearnHub || showSecurityDevices
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showWritingCheck || showVocabulary || showPdfLibrary || showSubtitleStudio || showOfflineGames || showPremium || showEmojiCreator || showQuoteReel || showFocusChallenge || inAppBrowserUrl != null || showLearnHub || showSecurityDevices
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
@@ -480,6 +488,8 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     onOpenOfflineGames = { drawerScope.launch { drawerState.close() }; showOfflineGames = true },
                     onOpenPremium = { drawerScope.launch { drawerState.close() }; showPremium = true },
                     onOpenEmojiCreator = { drawerScope.launch { drawerState.close() }; showEmojiCreator = true },
+                    onOpenQuoteReel = { drawerScope.launch { drawerState.close() }; showQuoteReel = true },
+                    onOpenFocusChallenge = { drawerScope.launch { drawerState.close() }; showFocusChallenge = true },
                     onOpenSaved = { drawerScope.launch { drawerState.close() }; showSaved = true },
                     onOpenWallet = { drawerScope.launch { drawerState.close() }; showWallet = true },
                     onOpenLeaderboard = { drawerScope.launch { drawerState.close() }; showLeaderboard = true },
@@ -709,7 +719,10 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     showSubtitleStudio -> "subtitle_studio"
                     showOfflineGames -> "offline_games"
                     showPremium -> "premium"
-                    showEmojiCreator -> "emoji_creator"
+                    inAppBrowserUrl != null -> "in_app_browser"
+        showFocusChallenge -> "focus_challenge"
+        showQuoteReel -> "quote_reel"
+        showEmojiCreator -> "emoji_creator"
                     showLearnHub -> "learn_hub"
                     showSecurityDevices -> "security_devices"
                     else -> "tabs"
@@ -729,7 +742,15 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                 ) { key ->
                     when {
                         key.startsWith("article:") && openedArticle != null ->
-                            ArticleReaderScreen(article = openedArticle!!, onBack = { openedArticle = null })
+                            ArticleReaderScreen(
+                                article = openedArticle!!,
+                                onOpenQuoteReel = { q, src ->
+                                    quoteReelQuote = q
+                                    quoteReelSource = src.ifBlank { "Article Edu" }
+                                    showQuoteReel = true
+                                },
+                                onBack = { openedArticle = null }
+                            )
                         key.startsWith("media:") && openedMedia != null ->
                             MediaDetailScreen(
                                 item = openedMedia!!,
@@ -757,6 +778,9 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                         key == "pdf_library" -> PdfLibraryScreen(onBack = { showPdfLibrary = false })
                         key == "subtitle_studio" -> SubtitleStudioScreen(onBack = { showSubtitleStudio = false })
                         key == "offline_games" -> OfflineGamesScreen(onBack = { showOfflineGames = false })
+                        key == "in_app_browser" -> InAppBrowserScreen(initialUrl = inAppBrowserUrl ?: "https://uzarticle.online", onBack = { inAppBrowserUrl = null })
+                        key == "focus_challenge" -> FocusChallengeScreen(onBack = { showFocusChallenge = false }, onOpenPlus = { showFocusChallenge = false; showPremium = true })
+                        key == "quote_reel" -> QuoteReelScreen(initialQuote = quoteReelQuote, initialSource = quoteReelSource, onBack = { showQuoteReel = false }, onOpenPlus = { showQuoteReel = false; showPremium = true })
                         key == "premium" -> PremiumHubScreen(onBack = { showPremium = false })
                         key == "emoji_creator" -> EmojiCreatorScreen(onBack = { showEmojiCreator = false })
                         key == "security_devices" -> SecurityDevicesScreen(

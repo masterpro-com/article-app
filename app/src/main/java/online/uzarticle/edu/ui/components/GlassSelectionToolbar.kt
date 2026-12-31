@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.SelectAll
@@ -287,7 +288,7 @@ fun GlassTextToolbarContainer(
         }
 
         if (menuVisible) {
-            val popupWpx = with(density) { 290.dp.roundToPx() }
+            val popupWpx = with(density) { 328.dp.roundToPx() }
             val popupHpx = with(density) { 96.dp.roundToPx() }
             val gapPx = with(density) { 12.dp.roundToPx() }
             val sidePadPx = with(density) { 12.dp.roundToPx() }
@@ -308,7 +309,7 @@ fun GlassTextToolbarContainer(
                 IosGlassReveal(visible = menuVisible) {
                     Column(
                         modifier = Modifier
-                            .width(290.dp)
+                            .width(328.dp)
                             .floatingGlassPill(
                                 shape = RoundedCornerShape(22.dp),
                                 dark = isDark,
@@ -367,7 +368,7 @@ fun GlassTextToolbarContainer(
                             }
                         }
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                        Spacer(Modifier.height(1.dp))
 
                         // Bottom row: Copy, Select All, Translate, Share
                         Row(
@@ -392,6 +393,19 @@ fun GlassTextToolbarContainer(
                                 val txt = capturedText.ifBlank { captureSelectedTextSilently(pendingCopy) }
                                 if (txt.isNotBlank()) onTranslate(txt)
                                 menuVisible = false
+                            }
+                            if (onOpenQuoteReel != null) {
+                                GlassMenuAction(
+                                    label = "Reel",
+                                    icon = Icons.Rounded.AutoAwesome,
+                                    tint = Color(0xFF7C3AED)
+                                ) {
+                                    val txt = capturedText.ifBlank { captureSelectedTextSilently(pendingCopy) }
+                                    if (txt.isNotBlank()) {
+                                        onOpenQuoteReel(txt.trim(), articleTitle)
+                                    }
+                                    menuVisible = false
+                                }
                             }
                             GlassMenuAction(
                                 label = if (chosenColor != null) "Card" else "Share",

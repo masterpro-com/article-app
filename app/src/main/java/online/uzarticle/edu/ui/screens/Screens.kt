@@ -387,6 +387,7 @@ fun ArticlesScreen(
 @Composable
 fun ArticleReaderScreen(
     article: ArticleItem,
+    onOpenQuoteReel: ((quote: String, source: String) -> Unit) = { _, _ -> },
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -523,8 +524,9 @@ fun ArticleReaderScreen(
                 onTranslate = { text ->
                     explainText = text
                     showExplainSheet = true
-                }
-            ) {
+                },
+                    onOpenQuoteReel = onOpenQuoteReel
+                ) {
             SelectionContainer {
                 Column {
                     Text(article.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -1717,6 +1719,7 @@ fun SettingsScreen(
     var showSecurityDialog by remember { mutableStateOf(false) }
     var showDocsSummary by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
+    var showCreatorSheet by remember { mutableStateOf(false) }
     var showPremiumDialog by remember { mutableStateOf(false) }
     val isVerified = remember { UserStore.isVerified(context) }
     var appearanceTick by remember { mutableStateOf(0) }
@@ -2188,8 +2191,10 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 20.dp, bottom = 8.dp)
-                    .alpha(0.72f),
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { showCreatorSheet = true }
+                    .padding(top = 20.dp, bottom = 10.dp)
+                    .alpha(0.78f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -2474,6 +2479,89 @@ fun SettingsScreen(
                 TextButton(onClick = { showSignOutConfirm = false }) { Text("Cancel") }
             }
         )
+    }
+
+    if (showCreatorSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showCreatorSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 12.dp)
+                    .padding(bottom = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(BrandBlue, Color(0xFF8B5CF6))
+                            )
+                        )
+                        .padding(3.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.muhammadali_badge),
+                        contentDescription = "Muhammadali",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Muhammadali",
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Verified,
+                        contentDescription = "Verified",
+                        tint = BrandBlue,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Text(
+                    text = "Founder & Creator of Article Edu",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BrandBlue
+                )
+                Text(
+                    text = "Building Article Edu to make focused reading, practical English learning, and calm digital habits accessible for everyone.",
+                    fontSize = 13.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 20.sp,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                )
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/idiscoverycreator")))
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("@idiscoverycreator", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+            }
+        }
     }
 }
 
