@@ -57,6 +57,26 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import online.uzarticle.edu.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -230,6 +250,37 @@ fun PremiumHubScreen(
         label = "glow_alpha"
     )
 
+    var isDraggingStar by remember { mutableStateOf(false) }
+    var targetRotX by remember { mutableFloatStateOf(0f) }
+    var targetRotY by remember { mutableFloatStateOf(0f) }
+    var burstTrigger by remember { mutableIntStateOf(0) }
+    val burstProgress = remember { Animatable(0f) }
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current.density
+
+    val rotX by animateFloatAsState(
+        targetValue = if (isDraggingStar) targetRotX else 0f,
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMediumLow),
+        label = "star_rot_x"
+    )
+    val rotY by animateFloatAsState(
+        targetValue = if (isDraggingStar) targetRotY else 0f,
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMediumLow),
+        label = "star_rot_y"
+    )
+    val starScale by animateFloatAsState(
+        targetValue = if (isDraggingStar) 1.09f else starPulse,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow),
+        label = "star_drag_scale"
+    )
+
+    LaunchedEffect(burstTrigger) {
+        if (burstTrigger > 0) {
+            burstProgress.snapTo(0f)
+            burstProgress.animateTo(1f, animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing))
+        }
+    }
+
     Scaffold(
         bottomBar = {
             Surface(
@@ -337,11 +388,17 @@ fun PremiumHubScreen(
                             0.50f to 0.10f, 0.66f to 0.20f, 0.78f to 0.58f,
                             0.89f to 0.24f, 0.18f to 0.44f, 0.84f to 0.40f
                         )
+                        val pShiftX = -rotY * 0.45f
+                        val pShiftY = rotX * 0.45f
                         pts.forEachIndexed { idx, (px, py) ->
+                            val depth = if (idx % 2 == 0) 1.3f else 0.7f
                             drawCircle(
-                                color = Color.White.copy(alpha = if (idx % 2 == 0) 0.38f else 0.20f),
-                                radius = if (idx % 3 == 0) 4.2f else 2.5f,
-                                center = Offset(size.width * px, size.height * py)
+                                color = Color.White.copy(alpha = if (idx % 2 == 0) 0.44f else 0.22f),
+                                radius = if (idx % 3 == 0) 4.5f else 2.6f,
+                                center = Offset(
+                                    size.width * px + pShiftX * depth,
+                                    size.height * py + pShiftY * depth
+                                )
                             )
                         }
                     }
@@ -382,37 +439,129 @@ fun PremiumHubScreen(
 
                         Spacer(Modifier.height(4.dp))
 
-                        Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(152.dp)
+                                .pointerInput(Unit) {
+                                    detectTapGestures {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        burstTrigger++
+                                    }
+                                }
+                                .pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            isDraggingStar = true
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        },
+                                        onDragEnd = {
+                                            isDraggingStar = false
+                                            targetRotX = 0f
+                                            targetRotY = 0f
+                                        },
+                                        onDragCancel = {
+                                            isDraggingStar = false
+                                            targetRotX = 0f
+                                            targetRotY = 0f
+                                        }
+                                    ) { change, dragAmount ->
+                                        change.consume()
+                                        targetRotY = (targetRotY + dragAmount.x * 0.36f).coerceIn(-30f, 30f)
+                                        targetRotX = (targetRotX - dragAmount.y * 0.36f).coerceIn(-30f, 30f)
+                                    }
+                                }
+                        ) {
+                            // Ambient glowing aura shifted subtly for parallax depth
                             Box(
                                 modifier = Modifier
-                                    .size(92.dp)
-                                    .scale(starPulse)
+                                    .size(126.dp)
+                                    .graphicsLayer {
+                                        scaleX = starScale * 1.06f
+                                        scaleY = starScale * 1.06f
+                                        translationX = rotY * 0.5f
+                                        translationY = -rotX * 0.5f
+                                    }
                                     .alpha(glowAlpha)
                                     .background(
                                         Brush.radialGradient(
-                                            listOf(Color(0xFFA855F7), Color.Transparent)
+                                            listOf(
+                                                Color(0xFF38BDF8).copy(alpha = 0.55f),
+                                                Color(0xFFA855F7).copy(alpha = 0.45f),
+                                                Color.Transparent
+                                            )
                                         ),
                                         CircleShape
                                     )
                             )
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .scale(starPulse)
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFF38BDF8), Color(0xFF8B5CF6), Color(0xFFEC4899))
+
+                            // Tap sparkle burst particles
+                            val bp = burstProgress.value
+                            if (bp > 0.01f && bp < 0.99f) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val cx = size.width / 2f
+                                    val cy = size.height / 2f
+                                    val maxR = size.minDimension * 0.54f
+                                    val count = 12
+                                    val colors = listOf(
+                                        Color(0xFF38BDF8),
+                                        Color(0xFFA855F7),
+                                        Color(0xFFEC4899),
+                                        Color(0xFFFDE047)
+                                    )
+                                    for (i in 0 until count) {
+                                        val angle = (2.0 * PI * i / count) + (if (i % 2 == 0) 0.0 else 0.14)
+                                        val dist = maxR * (0.28f + 0.72f * bp)
+                                        val px = cx + (cos(angle) * dist).toFloat()
+                                        val py = cy + (sin(angle) * dist).toFloat()
+                                        val radius = (1f - bp) * (if (i % 2 == 0) 8f else 5f)
+                                        drawCircle(
+                                            color = colors[i % colors.size].copy(alpha = (1f - bp).coerceIn(0f, 1f)),
+                                            radius = radius,
+                                            center = Offset(px, py)
                                         )
-                                    ),
-                                contentAlignment = Alignment.Center
+                                    }
+                                }
+                            }
+
+                            // 3D Crystal Star emblem rotating in place under the finger
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(128.dp)
+                                    .graphicsLayer {
+                                        rotationX = rotX
+                                        rotationY = rotY
+                                        cameraDistance = 14f * density
+                                        scaleX = starScale
+                                        scaleY = starScale
+                                    }
                             ) {
-                                Icon(
-                                    Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(38.dp)
+                                Image(
+                                    painter = painterResource(id = R.drawable.plus_star_3d),
+                                    contentDescription = "Article Edu Plus 3D Star",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
                                 )
+                                // Specular glass glare reacting to tilt angle
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val glareCenter = Offset(
+                                        x = size.width * (0.5f + (rotY / 58f)),
+                                        y = size.height * (0.42f - (rotX / 58f))
+                                    )
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = if (isDraggingStar) 0.36f else 0.16f),
+                                                Color.Transparent
+                                            ),
+                                            center = glareCenter,
+                                            radius = size.minDimension * 0.48f
+                                        ),
+                                        radius = size.minDimension * 0.42f,
+                                        center = glareCenter
+                                    )
+                                }
                             }
                         }
 

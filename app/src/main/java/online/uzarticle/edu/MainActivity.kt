@@ -29,6 +29,10 @@ import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.delay
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -207,6 +211,11 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             var unlocked by remember { mutableStateOf(!needLock) }
+            var showBootSplash by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                delay(900)
+                showBootSplash = false
+            }
             LaunchedEffect(Unit) {
                 if (needLock) {
                     val prompt = BiometricPrompt(
@@ -256,6 +265,72 @@ class MainActivity : FragmentActivity() {
                 ArticleEduTheme {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("Locked", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+            }
+            AnimatedVisibility(
+                visible = showBootSplash,
+                exit = fadeOut(animationSpec = tween(260))
+            ) {
+                ArticleEduTheme {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                    ) {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.article_logo),
+                                contentDescription = "Article Edu",
+                                modifier = Modifier.size(88.dp)
+                            )
+                            Text(
+                                text = "Article Edu",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        // Subtle 'from Meta'-style footer
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(bottom = 28.dp)
+                                .alpha(0.72f),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Powered by",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                letterSpacing = 0.4.sp
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.muhammadali_badge),
+                                    contentDescription = "Muhammadali",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                )
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = "Muhammadali",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                        }
                     }
                 }
             }
