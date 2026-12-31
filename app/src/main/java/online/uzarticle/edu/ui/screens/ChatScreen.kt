@@ -115,6 +115,13 @@ import online.uzarticle.edu.ui.components.RichFormatToolbarContainer
 import online.uzarticle.edu.ui.components.RichFormatVisualTransformation
 import online.uzarticle.edu.ui.components.applyRichFormat
 import online.uzarticle.edu.ui.components.buildRichAnnotatedText
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.SentimentSatisfied
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import online.uzarticle.edu.data.ChatCacheStore
+import online.uzarticle.edu.ui.components.ChatCustomEmojiPicker
+import online.uzarticle.edu.ui.components.buildRichWithCustomEmoji
+import online.uzarticle.edu.ui.components.rememberCustomEmojiInlineContent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -205,7 +212,7 @@ fun ChatScreen(
 ) {
     val context = LocalContext.current
     val token = remember { UserStore.getToken(context) }
-    var rooms by remember { mutableStateOf<List<ChatRoom>>(emptyList()) }
+    var rooms by remember { mutableStateOf(ChatCacheStore.loadRooms(context)) }
     var loading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
@@ -818,7 +825,7 @@ private fun ChatRoomConversationScreen(
 ) {
     val context = LocalContext.current
     val style = roomStyle(room)
-    var messages by remember(room.id) { mutableStateOf<List<ChatMessage>>(emptyList()) }
+    var messages by remember(room.id) { mutableStateOf(ChatCacheStore.loadMessages(context, room.id)) }
     var draft by remember(room.id) { mutableStateOf(TextFieldValue("")) }
     var replyToMsg by remember(room.id) { mutableStateOf<ChatMessage?>(null) }
     var editingMsg by remember(room.id) { mutableStateOf<ChatMessage?>(null) }
@@ -1285,6 +1292,9 @@ private fun ChatRoomConversationScreen(
                         )
                     }
                 }
+                val isPlusUser = remember { UserStore.isPremium(context) }
+                val keyboardController = LocalSoftwareKeyboardController.current
+                var showEmojiPicker by remember { mutableStateOf(false) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1303,31 +1313,49 @@ private fun ChatRoomConversationScreen(
                                 draft = applyRichFormat(draft, style)
                             }
                         ) {
-                            Box(
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .floatingGlassPill(shape = RoundedCornerShape(24.dp), elevation = 4.dp)
-                                    .padding(horizontal = 16.dp, vertical = 11.dp)
+                                    .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (draft.text.isEmpty()) {
-                                    Text(
-                                        "Message",
-                                        fontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                Icon(
+                                    imageVector = if (showEmojiPicker) Icons.Rounded.Keyboard else Icons.Rounded.SentimentSatisfied,
+                                    contentDescription = "Custom Emoji",
+                                    tint = if (showEmojiPicker) BrandBlue else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            showEmojiPicker = !showEmojiPicker
+                                            if (showEmojiPicker) keyboardController?.hide()
+                                            else keyboardController?.show()
+                                        }
+                                        .padding(2.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Box(modifier = Modifier.weight(1f)) {
+                                    if (draft.text.isEmpty()) {
+                                        Text(
+                                            "Message",
+                                            fontSize = 15.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = draft,
+                                        onValueChange = { draft = it },
+                                        maxLines = 4,
+                                        visualTransformation = richTransform,
+                                        textStyle = TextStyle(
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontSize = 15.sp
+                                        ),
+                                        cursorBrush = SolidColor(BrandBlue),
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
-                                BasicTextField(
-                                    value = draft,
-                                    onValueChange = { draft = it },
-                                    maxLines = 4,
-                                    visualTransformation = richTransform,
-                                    textStyle = TextStyle(
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontSize = 15.sp
-                                    ),
-                                    cursorBrush = SolidColor(BrandBlue),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
                             }
                         }
                     }
@@ -1406,6 +1434,45 @@ private fun ChatRoomConversationScreen(
                         }
                     }
                 }
+                if (showEmojiPicker) {
+                    ChatCustomEmojiPicker(
+                        isPremium = isPlusUser,
+                        onInsertEmoji = { token ->
+                            val cur = draft.text
+                            val sel = draft.selection.end.coerceIn(0, cur.length)
+                            val next = cur.substring(0, sel) + token + cur.substring(sel)
+                            draft = TextFieldValue(
+                                text = next,
+                                selection = TextRange(sel + token.length)
+                            )
+                        },
+                        onBackspace = {
+                            val cur = draft.text
+                            if (cur.isNotEmpty()) {
+                                val sel = draft.selection.end.coerceIn(0, cur.length)
+                                if (sel > 0) {
+                                    // Delete full [ce:...] token if cursor is right after it
+                                    val before = cur.substring(0, sel)
+                                    val m = Regex("\\[ce:[a-z0-9_]+]$").find(before)
+                                    val cutFrom = m?.range?.first ?: (sel - 1)
+                                    val next = cur.substring(0, cutFrom) + cur.substring(sel)
+                                    draft = TextFieldValue(
+                                        text = next,
+                                        selection = TextRange(cutFrom)
+                                    )
+                                }
+                            }
+                        },
+                        onLockedTap = {
+                            Toast.makeText(
+                                context,
+                                "Custom Emoji is coming soon with Article Edu Plus.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
     }
@@ -1433,8 +1500,9 @@ private fun TelegramBubble(
 
     var spoilerRevealed by remember(msg.id) { mutableStateOf(false) }
     val hasSpoiler = remember(bodyText) { bodyText.contains("||") }
+    val inlineEmoji = rememberCustomEmojiInlineContent()
     val richMsg = remember(bodyText, spoilerRevealed, isMine) {
-        buildRichAnnotatedText(
+        buildRichWithCustomEmoji(
             raw = bodyText,
             revealSpoilers = spoilerRevealed,
             spoilerBg = if (isMine) Color.White.copy(alpha = 0.36f) else Color(0xFF64748B).copy(alpha = 0.45f),
@@ -1507,6 +1575,7 @@ private fun TelegramBubble(
                 }
                 Text(
                     text = richMsg,
+                    inlineContent = inlineEmoji,
                     fontSize = 14.sp,
                     lineHeight = 19.sp,
                     color = textFg
