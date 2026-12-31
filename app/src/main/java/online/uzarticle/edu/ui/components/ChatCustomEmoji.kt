@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,22 +20,38 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MilitaryTech
+import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.SentimentVerySatisfied
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,11 +71,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import online.uzarticle.edu.ui.theme.BrandBlue
@@ -70,6 +85,7 @@ data class CustomEmojiItem(
     val id: String,
     val label: String,
     val pack: String,
+    val glyph: String,
     val icon: ImageVector,
     val tint: Color
 ) {
@@ -78,24 +94,42 @@ data class CustomEmojiItem(
 
 object CustomEmojiCatalog {
     val items: List<CustomEmojiItem> = listOf(
-        // Plus Icons pack
-        CustomEmojiItem("star", "Star", "Plus", Icons.Rounded.Star, Color(0xFFFBBF24)),
-        CustomEmojiItem("diamond", "Diamond", "Plus", Icons.Rounded.Diamond, Color(0xFF38BDF8)),
-        CustomEmojiItem("bolt", "Bolt", "Plus", Icons.Rounded.Bolt, Color(0xFFFACC15)),
-        CustomEmojiItem("crown", "Crown", "Plus", Icons.Rounded.WorkspacePremium, Color(0xFFF59E0B)),
-        CustomEmojiItem("flame", "Flame", "Plus", Icons.Rounded.LocalFireDepartment, Color(0xFFFB7185)),
-        CustomEmojiItem("book", "Scholar", "Plus", Icons.Rounded.MenuBook, Color(0xFF34D399)),
-        CustomEmojiItem("spark", "Spark", "Plus", Icons.Rounded.AutoAwesome, Color(0xFFC084FC)),
-        CustomEmojiItem("shield", "Shield", "Plus", Icons.Rounded.Shield, Color(0xFF60A5FA)),
-        // Study & Mood pack
-        CustomEmojiItem("rocket", "Rocket", "Study", Icons.Rounded.RocketLaunch, Color(0xFFF97316)),
-        CustomEmojiItem("heart", "Heart", "Study", Icons.Rounded.Favorite, Color(0xFFEF4444)),
-        CustomEmojiItem("trophy", "Trophy", "Study", Icons.Rounded.EmojiEvents, Color(0xFFEAB308)),
-        CustomEmojiItem("target", "Focus", "Study", Icons.Rounded.TrackChanges, Color(0xFF14B8A6)),
-        CustomEmojiItem("bulb", "Idea", "Study", Icons.Rounded.Lightbulb, Color(0xFFFDE047)),
-        CustomEmojiItem("check", "Done", "Study", Icons.Rounded.CheckCircle, Color(0xFF22C55E)),
-        CustomEmojiItem("music", "Music", "Study", Icons.Rounded.MusicNote, Color(0xFFA855F7)),
-        CustomEmojiItem("coffee", "Coffee", "Study", Icons.Rounded.LocalCafe, Color(0xFFD97706))
+        // Plus Icons (8)
+        CustomEmojiItem("star", "Star", "Plus", "\u2B50", Icons.Rounded.Star, Color(0xFFFBBF24)),
+        CustomEmojiItem("diamond", "Diamond", "Plus", "\uD83D\uDC8E", Icons.Rounded.Diamond, Color(0xFF38BDF8)),
+        CustomEmojiItem("bolt", "Bolt", "Plus", "\u26A1", Icons.Rounded.Bolt, Color(0xFFFACC15)),
+        CustomEmojiItem("crown", "Crown", "Plus", "\uD83D\uDC51", Icons.Rounded.WorkspacePremium, Color(0xFFF59E0B)),
+        CustomEmojiItem("flame", "Flame", "Plus", "\uD83D\uDD25", Icons.Rounded.LocalFireDepartment, Color(0xFFFB7185)),
+        CustomEmojiItem("book", "Scholar", "Plus", "\uD83D\uDCDA", Icons.Rounded.MenuBook, Color(0xFF34D399)),
+        CustomEmojiItem("spark", "Spark", "Plus", "\u2728", Icons.Rounded.AutoAwesome, Color(0xFFC084FC)),
+        CustomEmojiItem("shield", "Shield", "Plus", "\uD83D\uDEE1", Icons.Rounded.Shield, Color(0xFF60A5FA)),
+        // Study (8)
+        CustomEmojiItem("rocket", "Rocket", "Study", "\uD83D\uDE80", Icons.Rounded.RocketLaunch, Color(0xFFF97316)),
+        CustomEmojiItem("heart", "Heart", "Study", "\u2764", Icons.Rounded.Favorite, Color(0xFFEF4444)),
+        CustomEmojiItem("trophy", "Trophy", "Study", "\uD83C\uDFC6", Icons.Rounded.EmojiEvents, Color(0xFFEAB308)),
+        CustomEmojiItem("target", "Focus", "Study", "\uD83C\uDFAF", Icons.Rounded.TrackChanges, Color(0xFF14B8A6)),
+        CustomEmojiItem("bulb", "Idea", "Study", "\uD83D\uDCA1", Icons.Rounded.Lightbulb, Color(0xFFFDE047)),
+        CustomEmojiItem("check", "Done", "Study", "\u2705", Icons.Rounded.CheckCircle, Color(0xFF22C55E)),
+        CustomEmojiItem("music", "Music", "Study", "\uD83C\uDFB5", Icons.Rounded.MusicNote, Color(0xFFA855F7)),
+        CustomEmojiItem("coffee", "Coffee", "Study", "\u2615", Icons.Rounded.LocalCafe, Color(0xFFD97706)),
+        // Mood (8)
+        CustomEmojiItem("smile", "Smile", "Mood", "\uD83D\uDE0A", Icons.Rounded.Mood, Color(0xFFFBBF24)),
+        CustomEmojiItem("laugh", "Joy", "Mood", "\uD83D\uDE04", Icons.Rounded.SentimentVerySatisfied, Color(0xFFF59E0B)),
+        CustomEmojiItem("like", "Nice", "Mood", "\uD83D\uDC4D", Icons.Rounded.ThumbUp, Color(0xFF3B82F6)),
+        CustomEmojiItem("mind", "Brain", "Mood", "\uD83E\uDDE0", Icons.Rounded.Psychology, Color(0xFFEC4899)),
+        CustomEmojiItem("night", "Night", "Mood", "\uD83C\uDF19", Icons.Rounded.NightsStay, Color(0xFF818CF8)),
+        CustomEmojiItem("party", "Party", "Mood", "\uD83C\uDF89", Icons.Rounded.Celebration, Color(0xFFF43F5E)),
+        CustomEmojiItem("zen", "Calm", "Mood", "\uD83E\uDDD8", Icons.Rounded.SelfImprovement, Color(0xFF2DD4BF)),
+        CustomEmojiItem("badge", "Verified", "Mood", "\uD83D\uDCAB", Icons.Rounded.Verified, Color(0xFF38BDF8)),
+        // Social (8)
+        CustomEmojiItem("globe", "Global", "Social", "\uD83C\uDF0D", Icons.Rounded.Public, Color(0xFF0EA5E9)),
+        CustomEmojiItem("chat", "Chat", "Social", "\uD83D\uDCAC", Icons.Rounded.ChatBubble, Color(0xFF6366F1)),
+        CustomEmojiItem("mic", "Voice", "Social", "\uD83C\uDF99", Icons.Rounded.Mic, Color(0xFFF97316)),
+        CustomEmojiItem("cam", "Snap", "Social", "\uD83D\uDCF8", Icons.Rounded.CameraAlt, Color(0xFF06B6D4)),
+        CustomEmojiItem("medal", "Medal", "Social", "\uD83C\uDFC5", Icons.Rounded.MilitaryTech, Color(0xFFEAB308)),
+        CustomEmojiItem("gift", "Gift", "Social", "\uD83C\uDF81", Icons.Rounded.CardGiftcard, Color(0xFFEC4899)),
+        CustomEmojiItem("time", "Time", "Social", "\u23F0", Icons.Rounded.AccessTime, Color(0xFF64748B)),
+        CustomEmojiItem("comp", "Guide", "Social", "\uD83E\uDDED", Icons.Rounded.Explore, Color(0xFF10B981))
     )
 
     val byId: Map<String, CustomEmojiItem> = items.associateBy { it.id }
@@ -105,21 +139,92 @@ object CustomEmojiCatalog {
 
 private val CE_REGEX = Regex("\\[ce:([a-z0-9_]+)]")
 
+/**
+ * VisualTransformation wrapper that hides raw `[ce:...]` codes inside the chat
+ * message input box and displays the clean emoji glyph immediately as you type!
+ */
+class CombinedChatInputTransformation(
+    private val richTransform: VisualTransformation
+) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val raw = text.text
+        if (!CustomEmojiCatalog.hasCustomEmoji(raw)) {
+            return richTransform.filter(text)
+        }
+
+        // First collapse [ce:id] -> glyph with safe offset mapping
+        val origToTrans = IntArray(raw.length + 1)
+        val transToOrigList = ArrayList<Int>(raw.length + 1)
+        val out = StringBuilder()
+
+        var cursor = 0
+        for (m in CE_REGEX.findAll(raw)) {
+            val start = m.range.first
+            val end = m.range.last + 1
+            while (cursor < start) {
+                origToTrans[cursor] = out.length
+                out.append(raw[cursor])
+                transToOrigList.add(cursor)
+                cursor++
+            }
+            val item = CustomEmojiCatalog.byId[m.groupValues[1]]
+            val repl = item?.glyph ?: m.value
+            val replStartTrans = out.length
+            for (k in start until end) {
+                origToTrans[k] = replStartTrans
+            }
+            out.append(repl)
+            repeat(repl.length) { transToOrigList.add(end) }
+            cursor = end
+        }
+        while (cursor < raw.length) {
+            origToTrans[cursor] = out.length
+            out.append(raw[cursor])
+            transToOrigList.add(cursor)
+            cursor++
+        }
+        origToTrans[raw.length] = out.length
+        transToOrigList.add(raw.length)
+
+        val transStr = out.toString()
+        val transToOrig = transToOrigList.toIntArray()
+
+        // Apply rich formatting on top of the clean string (no raw [ce:...] visible!)
+        val inner = richTransform.filter(AnnotatedString(transStr))
+        val finalText = inner.text
+        val innerMap = inner.offsetMapping
+
+        val combined = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int {
+                val safe = offset.coerceIn(0, raw.length)
+                return innerMap.originalToTransformed(origToTrans[safe])
+            }
+
+            override fun transformedToOriginal(offset: Int): Int {
+                val safe = offset.coerceIn(0, finalText.length)
+                val mid = innerMap.transformedToOriginal(safe).coerceIn(0, transStr.length)
+                return transToOrig[mid]
+            }
+        }
+        return TransformedText(finalText, combined)
+    }
+}
+
 @Composable
 fun rememberCustomEmojiInlineContent(): Map<String, InlineTextContent> {
     return remember {
         CustomEmojiCatalog.items.associate { item ->
             "ce_${item.id}" to InlineTextContent(
                 placeholder = Placeholder(
-                    width = 20.sp,
-                    height = 20.sp,
+                    width = 21.sp,
+                    height = 21.sp,
                     placeholderVerticalAlign = PlaceholderVerticalAlign.Center
                 )
             ) {
                 Box(
                     modifier = Modifier
-                        .size(20.dp)
-                        .background(item.tint.copy(alpha = 0.16f), CircleShape),
+                        .size(21.dp)
+                        .background(item.tint.copy(alpha = 0.17f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -191,7 +296,7 @@ fun ChatCustomEmojiPicker(
 ) {
     val isDark = LocalIsDarkTheme.current
     var activePack by remember { mutableStateOf("All") }
-    val packs = listOf("All", "Plus", "Study")
+    val packs = listOf("All", "Plus", "Study", "Mood", "Social")
     val visibleItems = remember(activePack) {
         if (activePack == "All") CustomEmojiCatalog.items
         else CustomEmojiCatalog.items.filter { it.pack == activePack }
@@ -211,7 +316,6 @@ fun ChatCustomEmojiPicker(
         shadowElevation = 6.dp
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            // Top pack selector bar + backspace
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -266,7 +370,7 @@ fun ChatCustomEmojiPicker(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (isPremium) "Custom Emoji" else "Custom Emoji · Plus",
+                    text = if (isPremium) "Custom Emoji (${visibleItems.size})" else "Custom Emoji · Plus",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -288,7 +392,6 @@ fun ChatCustomEmojiPicker(
 
             Spacer(Modifier.height(8.dp))
 
-            // 4-column emoji grid
             visibleItems.chunked(4).forEach { rowItems ->
                 Row(
                     modifier = Modifier

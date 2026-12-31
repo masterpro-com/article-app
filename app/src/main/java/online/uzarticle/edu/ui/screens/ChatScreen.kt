@@ -120,6 +120,7 @@ import androidx.compose.material.icons.rounded.SentimentSatisfied
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import online.uzarticle.edu.data.ChatCacheStore
 import online.uzarticle.edu.ui.components.ChatCustomEmojiPicker
+import online.uzarticle.edu.ui.components.CombinedChatInputTransformation
 import online.uzarticle.edu.ui.components.buildRichWithCustomEmoji
 import online.uzarticle.edu.ui.components.rememberCustomEmojiInlineContent
 import android.content.ClipData
@@ -1347,7 +1348,7 @@ private fun ChatRoomConversationScreen(
                                         value = draft,
                                         onValueChange = { draft = it },
                                         maxLines = 4,
-                                        visualTransformation = richTransform,
+                                        visualTransformation = remember(richTransform) { CombinedChatInputTransformation(richTransform) },
                                         textStyle = TextStyle(
                                             color = MaterialTheme.colorScheme.onSurface,
                                             fontSize = 15.sp
