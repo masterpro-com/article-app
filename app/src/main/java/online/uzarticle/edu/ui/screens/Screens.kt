@@ -1220,7 +1220,7 @@ fun MediaDetailScreen(
                         }
                     }
                 )
-                val liveCc = subLines.lastOrNull { it.startMs <= inlineVideoPosMs }?.text?.trim().orEmpty()
+                val liveCc = subLines.lastOrNull { (it.startSec * 1000f).toLong() <= inlineVideoPosMs }?.text?.trim().orEmpty()
                 if (liveCc.isNotBlank()) {
                     Box(
                         modifier = Modifier

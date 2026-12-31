@@ -60,6 +60,8 @@ import online.uzarticle.edu.data.UserStore
 
 @Composable
 fun AppDrawerContent(
+    isDarkMode: Boolean = false,
+    onToggleDarkMode: () -> Unit = {},
     pdfEnabled: Boolean = true,
     walletEnabled: Boolean = true,
     onOpenEditProfile: () -> Unit,

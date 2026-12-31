@@ -561,7 +561,10 @@ fun ChatScreen(
                                         id = rId,
                                         title = if (rId.startsWith("dm_")) sender else rId,
                                         subtitle = if (rId.startsWith("dm_")) "Direct message" else "Chat",
-                                        type = if (rId.startsWith("dm_")) "dm" else "chat"
+                                        type = if (rId.startsWith("dm_")) "dm" else "chat",
+                                        count = 0,
+                                        lastMessage = text,
+                                        lastTime = m.optString("created_at", "")
                                     )
                                 )
                             }
