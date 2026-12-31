@@ -86,11 +86,11 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease --no-daemon
+        run: gradle assembleDirectRelease --no-daemon
 
       - name: Read Version & Print SHA-256
         run: |
-          APK="app/build/outputs/apk/release/app-release.apk"
+          APK="app/build/outputs/apk/direct/release/app-direct-release.apk"
           VER=$(grep -oE 'versionName\s+"[^"]+"' app/build.gradle | head -n1 | cut -d'"' -f2)
           CODE=$(grep -oE 'versionCode\s+[0-9]+' app/build.gradle | head -n1 | awk '{print $2}')
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -106,7 +106,7 @@ jobs:
           fi
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk Article-Edu.apk
+        run: cp app/build/outputs/apk/direct/release/app-direct-release.apk Article-Edu.apk
 
       - name: Cleanup Keystore
         if: always()

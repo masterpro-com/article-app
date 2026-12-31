@@ -13,7 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import online.uzarticle.edu.ui.theme.LocalIsDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,7 +79,7 @@ fun UniversalExplainSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
     val strongFg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
     val mutedFg = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
     var noteInput by remember { mutableStateOf("") }

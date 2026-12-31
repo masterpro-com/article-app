@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.MenuBook
@@ -71,6 +72,7 @@ fun AppDrawerContent(
     onOpenVocabulary: () -> Unit,
     onOpenCards: () -> Unit,
     onOpenWriting: () -> Unit,
+    onOpenWritingCheck: () -> Unit = {},
     onOpenSpeaking: () -> Unit,
     onOpenSubtitleStudio: () -> Unit = {},
     onOpenPdfLibrary: () -> Unit,
@@ -173,6 +175,7 @@ fun AppDrawerContent(
             DrawerRow("Vocabulary", Icons.Rounded.Style, onOpenVocabulary)
             DrawerRow("Flashcards", Icons.Rounded.Style, onOpenCards)
             DrawerRow("Writing Practice", Icons.Rounded.Edit, onOpenWriting)
+            DrawerRow("Writing AI Check", Icons.Rounded.EditNote, onOpenWritingCheck)
             DrawerRow("Speaking", Icons.Rounded.Mic, onOpenSpeaking)
             DrawerRow("Subtitle Studio", Icons.Rounded.Subtitles, onOpenSubtitleStudio)
             if (pdfEnabled) {

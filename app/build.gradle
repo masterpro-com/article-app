@@ -11,8 +11,8 @@ android {
         applicationId "online.uzarticle.edu"
         minSdk 24
         targetSdk 34
-        versionCode 51
-        versionName "3.4.5"
+        versionCode 53
+        versionName "3.5.0"
         ndk {
             abiFilters 'arm64-v8a'
         }
@@ -51,6 +51,18 @@ android {
 
     composeOptions {
         kotlinCompilerExtensionVersion '1.5.14'
+    }
+
+    flavorDimensions += "dist"
+    productFlavors {
+        direct {
+            dimension "dist"
+            buildConfigField "boolean", "IS_PLAY_STORE", "false"
+        }
+        play {
+            dimension "dist"
+            buildConfigField "boolean", "IS_PLAY_STORE", "true"
+        }
     }
 
     buildTypes {

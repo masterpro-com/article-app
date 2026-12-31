@@ -633,27 +633,28 @@ fun ArticleReaderScreen(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                 }
-                                val annotatedPara = remember(para, highlights) {
+                                val annotatedPara = remember(para, idx, highlights, paragraphs) {
                                     buildAnnotatedString {
                                         append(para)
                                         highlights.forEach { hl ->
                                             val needle = hl.text.trim()
                                             if (needle.isNotEmpty()) {
-                                                val bgCol = when (hl.colorKey) {
-                                                    "yellow" -> Color(0xFFF59E0B).copy(alpha = 0.34f)
-                                                    "blue" -> BrandBlue.copy(alpha = 0.28f)
-                                                    else -> BrandEmerald.copy(alpha = 0.28f)
-                                                }
-                                                var from = 0
-                                                while (from < para.length) {
-                                                    val idxFound = para.indexOf(needle, startIndex = from, ignoreCase = false)
-                                                    if (idxFound < 0) break
-                                                    addStyle(
-                                                        SpanStyle(background = bgCol, fontWeight = FontWeight.Medium),
-                                                        start = idxFound,
-                                                        end = (idxFound + needle.length).coerceAtMost(para.length)
-                                                    )
-                                                    from = idxFound + needle.length
+                                                val ownerParaIdx = paragraphs.indexOfFirst { it.contains(needle, ignoreCase = false) }
+                                                if (ownerParaIdx == idx) {
+                                                    val bgCol = when (hl.colorKey) {
+                                                        "yellow" -> Color(0xFFF59E0B).copy(alpha = 0.34f)
+                                                        "blue" -> BrandBlue.copy(alpha = 0.28f)
+                                                        "pink" -> Color(0xFFF472B6).copy(alpha = 0.30f)
+                                                        else -> BrandEmerald.copy(alpha = 0.28f)
+                                                    }
+                                                    val idxFound = para.indexOf(needle, startIndex = 0, ignoreCase = false)
+                                                    if (idxFound >= 0) {
+                                                        addStyle(
+                                                            SpanStyle(background = bgCol, fontWeight = FontWeight.Medium),
+                                                            start = idxFound,
+                                                            end = (idxFound + needle.length).coerceAtMost(para.length)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -805,6 +806,7 @@ fun ArticleReaderScreen(
                         val tint = when (hl.colorKey) {
                             "blue" -> BrandBlue
                             "green" -> BrandEmerald
+                            "pink" -> Color(0xFFF472B6)
                             else -> Color(0xFFF59E0B)
                         }
                         Row(

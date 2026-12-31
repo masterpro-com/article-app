@@ -7,7 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import online.uzarticle.edu.ui.theme.LocalIsDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,7 +56,7 @@ import online.uzarticle.edu.ui.theme.iosGlassSurface
 @Composable
 fun WritingCheckScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
     val strongFg = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
     var taskType by remember { mutableStateOf("Task 2") }
     var prompt by remember { mutableStateOf("") }

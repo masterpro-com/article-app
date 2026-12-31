@@ -19,7 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
+import online.uzarticle.edu.ui.theme.LocalIsDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -77,6 +77,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import online.uzarticle.edu.data.MediaSubtitleGenerator
 import online.uzarticle.edu.data.SubtitleLine
+import online.uzarticle.edu.data.SubtitleStudioService
+import online.uzarticle.edu.data.SubtitleStudioState
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.BrandEmerald
 import online.uzarticle.edu.ui.theme.floatingGlassPill
@@ -130,27 +132,19 @@ private fun buildPlainTranscript(lines: List<SubtitleLine>): String =
 fun SubtitleStudioScreen(onBack: () -> Unit) {
     BackHandler { onBack() }
     val context = LocalContext.current
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
 
     val languages = remember { listOf("en" to "English", "ru" to "Russian", "uk" to "Ukrainian") }
     var selectedLang by remember { mutableStateOf("en") }
 
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
     var pickedName by remember { mutableStateOf("") }
-    var running by remember { mutableStateOf(false) }
-    var progressPct by remember { mutableIntStateOf(0) }
-    var statusText by remember { mutableStateOf("") }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
-    var lines by remember { mutableStateOf<List<SubtitleLine>>(emptyList()) }
+    val running = SubtitleStudioState.running
+    val progressPct = SubtitleStudioState.progressPct
+    val statusText = SubtitleStudioState.statusText
+    val errorMsg = SubtitleStudioState.errorMsg
+    val lines = SubtitleStudioState.lines
     var pendingExportFormat by remember { mutableStateOf("srt") }
-
-    val cancelFlag = remember { AtomicBoolean(false) }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            cancelFlag.set(true)
-        }
-    }
 
     val mediaPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -158,10 +152,9 @@ fun SubtitleStudioScreen(onBack: () -> Unit) {
         if (uri != null) {
             pickedUri = uri
             pickedName = resolveDisplayName(context, uri)
-            lines = emptyList()
-            progressPct = 0
-            errorMsg = null
-            statusText = "Ready to generate subtitles offline."
+            SubtitleStudioState.reset()
+            SubtitleStudioState.mediaName = pickedName
+            SubtitleStudioState.statusText = "Ready to generate subtitles offline."
         }
     }
 
@@ -185,64 +178,8 @@ fun SubtitleStudioScreen(onBack: () -> Unit) {
     fun startGeneration() {
         val uri = pickedUri ?: return
         if (running) return
-        running = true
-        progressPct = 0
-        errorMsg = null
-        lines = emptyList()
-        statusText = "Preparing media on device..."
-        cancelFlag.set(false)
-        val lang = selectedLang
         val display = pickedName.ifBlank { "media" }
-
-        Thread {
-            val main = Handler(Looper.getMainLooper())
-            val studioDir = File(context.applicationContext.filesDir, "subtitle_studio").apply { mkdirs() }
-            val tempFile = File(studioDir, "input_${System.currentTimeMillis()}.media")
-            try {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    tempFile.outputStream().use { output -> input.copyTo(output, bufferSize = 64 * 1024) }
-                } ?: throw IllegalStateException("Could not open the selected file.")
-
-                if (cancelFlag.get()) {
-                    main.post { running = false; statusText = "Cancelled." }
-                    return@Thread
-                }
-
-                main.post { statusText = "Generating subtitles offline..." }
-                val res = MediaSubtitleGenerator.generate(
-                    context = context,
-                    mediaId = "studio_${display.hashCode()}",
-                    mediaFile = tempFile,
-                    lang = lang,
-                    onProgress = { pct -> main.post { progressPct = pct } },
-                    onLinesUpdated = { updated -> main.post { lines = updated } },
-                    shouldStop = { cancelFlag.get() }
-                )
-                main.post {
-                    running = false
-                    res.onSuccess { finalLines ->
-                        lines = finalLines
-                        progressPct = if (cancelFlag.get()) progressPct else 100
-                        statusText = when {
-                            cancelFlag.get() -> "Stopped (${finalLines.size} lines captured)."
-                            finalLines.isEmpty() -> "No clear speech detected in this file."
-                            else -> "Done — ${finalLines.size} subtitle lines ready."
-                        }
-                    }.onFailure { err ->
-                        errorMsg = err.message ?: "Could not generate subtitles."
-                        statusText = ""
-                    }
-                }
-            } catch (e: Exception) {
-                main.post {
-                    running = false
-                    errorMsg = e.message ?: "Could not read this media file."
-                    statusText = ""
-                }
-            } finally {
-                runCatching { if (tempFile.exists()) tempFile.delete() }
-            }
-        }.start()
+        SubtitleStudioService.start(context, uri, display, selectedLang)
     }
 
     Scaffold(
@@ -290,7 +227,7 @@ fun SubtitleStudioScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (pickedName.isBlank()) "Offline Media Subtitles" else pickedName,
+                            text = pickedName.ifBlank { SubtitleStudioState.mediaName }.ifBlank { "Offline Media Subtitles" },
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -382,7 +319,7 @@ fun SubtitleStudioScreen(onBack: () -> Unit) {
                     }
                     if (running) {
                         Button(
-                            onClick = { cancelFlag.set(true) },
+                            onClick = { SubtitleStudioService.stop(context) },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                             modifier = Modifier.weight(1f)
                         ) {

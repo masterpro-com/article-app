@@ -20,7 +20,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,7 +58,7 @@ fun Modifier.iosGlassSurface(
     shape: Shape = RoundedCornerShape(22.dp),
     dark: Boolean? = null
 ): Modifier = composed {
-    val isDark = dark ?: isSystemInDarkTheme()
+    val isDark = dark ?: LocalIsDarkTheme.current
     val fillBrush = if (isDark) {
         Brush.verticalGradient(
             listOf(
@@ -107,7 +106,7 @@ fun Modifier.floatingGlassPill(
     dark: Boolean? = null,
     elevation: Dp = 10.dp
 ): Modifier = composed {
-    val isDark = dark ?: isSystemInDarkTheme()
+    val isDark = dark ?: LocalIsDarkTheme.current
     val fillBrush = if (isDark) {
         Brush.verticalGradient(
             listOf(
@@ -161,7 +160,7 @@ fun Modifier.floatingGlassChip(
     shape: Shape = RoundedCornerShape(18.dp),
     dark: Boolean? = null
 ): Modifier = composed {
-    val isDark = dark ?: isSystemInDarkTheme()
+    val isDark = dark ?: LocalIsDarkTheme.current
     val bg = when {
         selected -> accent.copy(alpha = if (isDark) 0.28f else 0.16f)
         else -> Color.Transparent
@@ -270,7 +269,7 @@ fun IosShimmerLines(
     modifier: Modifier = Modifier,
     lineHeight: Dp = 13.dp
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
     val baseCol = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFF94A3B8).copy(alpha = 0.22f)
     val inf = rememberInfiniteTransition(label = "skelSweep")
     val x by inf.animateFloat(

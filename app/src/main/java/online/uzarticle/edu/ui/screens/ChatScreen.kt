@@ -101,7 +101,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
+import online.uzarticle.edu.ui.theme.LocalIsDarkTheme
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -346,7 +346,7 @@ fun ChatScreen(
         }
         val tabBounds = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
         val density = LocalDensity.current
-        val isDarkTabs = isSystemInDarkTheme()
+        val isDarkTabs = LocalIsDarkTheme.current
         val activeBounds = tabBounds[selectedFilter]
         val targetX = with(density) { (activeBounds?.first ?: 0f).toDp() }
         val targetW = with(density) { (activeBounds?.second ?: 0f).toDp() }
