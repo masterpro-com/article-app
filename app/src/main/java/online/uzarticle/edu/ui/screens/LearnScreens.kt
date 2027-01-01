@@ -255,7 +255,7 @@ fun ListeningScreen(onBack: () -> Unit) {
                                 }
                             } else {
                                 Text(
-                                    text = "Audio coming soon — read the transcript and answer the quiz below.",
+                                    text = "Transcript mode — read the dialogue carefully and complete the quiz below.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

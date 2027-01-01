@@ -1547,7 +1547,7 @@ private fun ChatRoomConversationScreen(
                         onLockedTap = {
                             Toast.makeText(
                                 context,
-                                "Custom Emoji is coming soon with Article Edu Plus.",
+                                "Official Article emoji are available with Article Edu Plus.",
                                 Toast.LENGTH_SHORT
                             ).show()
                         },

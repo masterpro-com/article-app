@@ -291,7 +291,7 @@ fun PremiumHubScreen(
                     Button(
                         onClick = {
                             if (!isPremium) {
-                                Toast.makeText(context, "Article Edu Plus billing is coming soon.", Toast.LENGTH_SHORT).show()
+                                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/idiscoverycreator"))) }.onFailure { Toast.makeText(context, "Contact @idiscoverycreator to activate Plus.", Toast.LENGTH_SHORT).show() }
                                 return@Button
                             }
                             if (saving) return@Button
@@ -423,7 +423,7 @@ fun PremiumHubScreen(
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = if (isPremium) "ACTIVE" else "SOON",
+                                    text = if (isPremium) "ACTIVE" else "PLUS",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isPremium) Color(0xFF34D399) else Color(0xFFFBBF24)
