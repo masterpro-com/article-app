@@ -879,10 +879,24 @@ private fun ChatRoomConversationScreen(
     fun loadMessages(silent: Boolean = false) {
         if (!silent) loading = true
         errorMsg = null
+        val afterId = if (silent && messages.isNotEmpty()) messages.last().id else ""
         ArticleApi.fetchChatMessages(
             context = context,
             roomId = room.id,
-            onResult = { list -> messages = list; loading = false },
+            after = afterId,
+            onResult = { list ->
+                if (afterId.isNotBlank()) {
+                    if (list.isNotEmpty()) {
+                        val merged = (messages + list).distinctBy { it.id }
+                        messages = merged
+                        ChatCacheStore.saveMessages(context, room.id, merged)
+                    }
+                } else {
+                    messages = list
+                    ChatCacheStore.saveMessages(context, room.id, list)
+                }
+                loading = false
+            },
             onError = { msg ->
                 if (!silent) errorMsg = msg
                 loading = false

@@ -81,7 +81,6 @@ fun AppDrawerContent(
     onOpenSubtitleStudio: () -> Unit = {},
     onOpenOfflineGames: () -> Unit = {},
     onOpenPremium: () -> Unit = {},
-    onOpenEmojiCreator: () -> Unit = {},
     onOpenQuoteReel: () -> Unit = {},
     onOpenFocusChallenge: () -> Unit = {},
     onOpenPdfLibrary: () -> Unit,
@@ -204,7 +203,6 @@ fun AppDrawerContent(
             }
             DrawerRow("Leaderboard", Icons.Rounded.EmojiEvents, onOpenLeaderboard)
             DrawerRow("Article Edu Plus", Icons.Rounded.WorkspacePremium, onOpenPremium)
-            DrawerRow("Emoji Studio", Icons.Rounded.EmojiEmotions, onOpenEmojiCreator)
         DrawerRow("Quote-Reel Studio", Icons.Rounded.Style, onOpenQuoteReel)
         DrawerRow("Zero-Scroll Focus", Icons.Rounded.Timer, onOpenFocusChallenge)
 

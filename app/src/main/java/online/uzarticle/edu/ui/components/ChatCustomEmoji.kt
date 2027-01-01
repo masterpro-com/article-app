@@ -1,5 +1,12 @@
 package online.uzarticle.edu.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,9 +72,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -76,8 +88,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import online.uzarticle.edu.R
 import online.uzarticle.edu.ui.theme.BrandBlue
 import online.uzarticle.edu.ui.theme.LocalIsDarkTheme
 
@@ -87,13 +102,31 @@ data class CustomEmojiItem(
     val pack: String,
     val glyph: String,
     val icon: ImageVector,
-    val tint: Color
+    val tint: Color,
+    val imageUrl: String? = null,
+    val isAdaptive: Boolean = false,
+    val isAnimated: Boolean = false
 ) {
     val token: String get() = "[ce:$id]"
 }
 
 object CustomEmojiCatalog {
+    private const val OFFICIAL_LOGO_BASE = "https://media.uzarticle.online/official-emojis/article"
+
     val items: List<CustomEmojiItem> = listOf(
+        // Official Article Logo Pack (12) — hosted on server/R2
+        CustomEmojiItem("logo_pure", "Article", "Article", "\uD83D\uDCD8", Icons.Rounded.MenuBook, Color(0xFF0066FF), "$OFFICIAL_LOGO_BASE/logo_pure.png"),
+        CustomEmojiItem("logo_adaptive", "Adaptive", "Article", "\uD83D\uDCD8", Icons.Rounded.MenuBook, Color(0xFF38BDF8), "$OFFICIAL_LOGO_BASE/logo_adaptive.png", isAdaptive = true),
+        CustomEmojiItem("logo_rainbow", "Rainbow", "Article", "\uD83C\uDF08", Icons.Rounded.AutoAwesome, Color(0xFFEC4899), "$OFFICIAL_LOGO_BASE/logo_rainbow.png"),
+        CustomEmojiItem("logo_gold", "Gold", "Article", "\uD83C\uDFC6", Icons.Rounded.WorkspacePremium, Color(0xFFF59E0B), "$OFFICIAL_LOGO_BASE/logo_gold.png"),
+        CustomEmojiItem("logo_emerald", "Emerald", "Article", "\uD83D\uDC9A", Icons.Rounded.MenuBook, Color(0xFF10B981), "$OFFICIAL_LOGO_BASE/logo_emerald.png"),
+        CustomEmojiItem("logo_crimson", "Crimson", "Article", "\u2764", Icons.Rounded.Favorite, Color(0xFFE11D48), "$OFFICIAL_LOGO_BASE/logo_crimson.png"),
+        CustomEmojiItem("logo_violet", "Violet", "Article", "\uD83D\uDC9C", Icons.Rounded.AutoAwesome, Color(0xFF7C3AED), "$OFFICIAL_LOGO_BASE/logo_violet.png"),
+        CustomEmojiItem("logo_sunset", "Sunset", "Article", "\uD83C\uDF05", Icons.Rounded.LocalFireDepartment, Color(0xFFF97316), "$OFFICIAL_LOGO_BASE/logo_sunset.png"),
+        CustomEmojiItem("logo_cyan", "Cyan", "Article", "\uD83D\uDC8E", Icons.Rounded.Diamond, Color(0xFF06B6D4), "$OFFICIAL_LOGO_BASE/logo_cyan.png"),
+        CustomEmojiItem("logo_midnight", "Midnight", "Article", "\uD83C\uDF19", Icons.Rounded.NightsStay, Color(0xFF475569), "$OFFICIAL_LOGO_BASE/logo_midnight.png"),
+        CustomEmojiItem("logo_anim_pulse", "Pulse", "Article", "\u2728", Icons.Rounded.Bolt, Color(0xFF0066FF), "$OFFICIAL_LOGO_BASE/logo_anim_pulse.gif", isAnimated = true),
+        CustomEmojiItem("logo_anim_prism", "Prism", "Article", "\uD83C\uDF08", Icons.Rounded.AutoAwesome, Color(0xFFA855F7), "$OFFICIAL_LOGO_BASE/logo_anim_prism.gif", isAnimated = true),
         // Plus Icons (8)
         CustomEmojiItem("star", "Star", "Plus", "\u2B50", Icons.Rounded.Star, Color(0xFFFBBF24)),
         CustomEmojiItem("diamond", "Diamond", "Plus", "\uD83D\uDC8E", Icons.Rounded.Diamond, Color(0xFF38BDF8)),
@@ -137,11 +170,71 @@ object CustomEmojiCatalog {
     fun hasCustomEmoji(text: String): Boolean = text.contains("[ce:")
 }
 
+@Composable
+fun CustomEmojiIcon(
+    item: CustomEmojiItem,
+    size: Dp,
+    adaptiveTint: Color? = null,
+    modifier: Modifier = Modifier
+) {
+    val animModifier = if (item.isAnimated) {
+        val infinite = rememberInfiniteTransition(label = "ce_anim_${item.id}")
+        val pulse by infinite.animateFloat(
+            initialValue = 0.92f,
+            targetValue = 1.10f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "ce_scale"
+        )
+        val glow by infinite.animateFloat(
+            initialValue = 0.80f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "ce_alpha"
+        )
+        modifier.scale(pulse).alpha(glow)
+    } else {
+        modifier
+    }
+
+    if (item.imageUrl != null) {
+        val tintColor = if (item.isAdaptive) (adaptiveTint ?: MaterialTheme.colorScheme.onSurface) else null
+        AsyncImage(
+            model = item.imageUrl,
+            contentDescription = item.label,
+            contentScale = ContentScale.Fit,
+            colorFilter = if (tintColor != null) ColorFilter.tint(tintColor) else null,
+            error = painterResource(id = R.drawable.article_logo),
+            placeholder = painterResource(id = R.drawable.article_logo),
+            modifier = animModifier.size(size)
+        )
+    } else {
+        Box(
+            modifier = animModifier
+                .size(size)
+                .background(item.tint.copy(alpha = 0.17f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = item.label,
+                tint = item.tint,
+                modifier = Modifier.size(size * 0.68f)
+            )
+        }
+    }
+}
+
 private val CE_REGEX = Regex("\\[ce:([a-z0-9_]+)]")
 
 /**
  * VisualTransformation wrapper that hides raw `[ce:...]` codes inside the chat
- * message input box and displays the clean emoji glyph immediately as you type!
+ * message input box and displays the clean emoji glyph immediately as you type.
  */
 class CombinedChatInputTransformation(
     private val richTransform: VisualTransformation
@@ -152,7 +245,6 @@ class CombinedChatInputTransformation(
             return richTransform.filter(text)
         }
 
-        // First collapse [ce:id] -> glyph with safe offset mapping
         val origToTrans = IntArray(raw.length + 1)
         val transToOrigList = ArrayList<Int>(raw.length + 1)
         val out = StringBuilder()
@@ -189,7 +281,6 @@ class CombinedChatInputTransformation(
         val transStr = out.toString()
         val transToOrig = transToOrigList.toIntArray()
 
-        // Apply rich formatting on top of the clean string (no raw [ce:...] visible!)
         val inner = richTransform.filter(AnnotatedString(transStr))
         val finalText = inner.text
         val innerMap = inner.offsetMapping
@@ -221,19 +312,7 @@ fun rememberCustomEmojiInlineContent(): Map<String, InlineTextContent> {
                     placeholderVerticalAlign = PlaceholderVerticalAlign.Center
                 )
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(21.dp)
-                        .background(item.tint.copy(alpha = 0.17f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        tint = item.tint,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+                CustomEmojiIcon(item = item, size = 21.dp)
             }
         }
     }
@@ -295,8 +374,8 @@ fun ChatCustomEmojiPicker(
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
-    var activePack by remember { mutableStateOf("All") }
-    val packs = listOf("All", "Plus", "Study", "Mood", "Social")
+    var activePack by remember { mutableStateOf("Article") }
+    val packs = listOf("All", "Article", "Plus", "Study", "Mood", "Social")
     val visibleItems = remember(activePack) {
         if (activePack == "All") CustomEmojiCatalog.items
         else CustomEmojiCatalog.items.filter { it.pack == activePack }
@@ -370,7 +449,7 @@ fun ChatCustomEmojiPicker(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (isPremium) "Custom Emoji (${visibleItems.size})" else "Custom Emoji · Plus",
+                    text = if (isPremium) "Official Emoji (${visibleItems.size})" else "Official Emoji · Plus",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -378,7 +457,7 @@ fun ChatCustomEmojiPicker(
                 )
                 if (!isPremium) {
                     Text(
-                        text = "SOON",
+                        text = "PLUS",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFFD97706),
@@ -413,19 +492,7 @@ fun ChatCustomEmojiPicker(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .background(item.tint.copy(alpha = 0.16f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.label,
-                                        tint = item.tint,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+                                CustomEmojiIcon(item = item, size = 28.dp)
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = item.label,

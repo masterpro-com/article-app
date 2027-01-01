@@ -388,14 +388,43 @@ object ArticleApi {
     fun fetchChatMessages(
         context: Context,
         roomId: String,
+        after: String = "",
         onResult: (List<ChatMessage>) -> Unit,
         onError: (String) -> Unit
     ) {
+        val cleanAfter = after.trim()
+        val path = if (cleanAfter.isNotBlank()) {
+            val enc = java.net.URLEncoder.encode(cleanAfter, "UTF-8")
+            "/v1/chats/$roomId/messages?after=$enc"
+        } else {
+            "/v1/chats/$roomId/messages"
+        }
         fetchJson(
             context = context,
-            path = "/v1/chats/$roomId/messages",
-            useCache = !roomId.startsWith("dm_"),
+            path = path,
+            useCache = cleanAfter.isBlank() && !roomId.startsWith("dm_"),
             onResult = { json, _ -> onResult(parseChatMessages(json)) },
+            onError = onError
+        )
+    }
+
+    fun fetchCustomEmojis(
+        context: Context,
+        onResult: (List<JSONObject>) -> Unit,
+        onError: (String) -> Unit = {}
+    ) {
+        fetchJson(
+            context = context,
+            path = "/v1/custom-emojis",
+            useCache = false,
+            onResult = { json, _ ->
+                val arr = extractArray(json, "items")
+                val out = ArrayList<JSONObject>(arr.length())
+                for (i in 0 until arr.length()) {
+                    arr.optJSONObject(i)?.let { out.add(it) }
+                }
+                onResult(out)
+            },
             onError = onError
         )
     }
