@@ -111,7 +111,7 @@ data class CustomEmojiItem(
 }
 
 object CustomEmojiCatalog {
-    private const val OFFICIAL_LOGO_BASE = "https://media.uzarticle.online/official-emojis/article"
+    private const val OFFICIAL_LOGO_BASE = "https://raw.githubusercontent.com/masterpro-com/eduapi/main/official-emojis/article"
 
     val items: List<CustomEmojiItem> = listOf(
         // Official Article Logo Pack (12) — hosted on server/R2
