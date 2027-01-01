@@ -754,7 +754,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                 onBack = { openedMedia = null }
                             )
                         key.startsWith("chat:") && openedChatRoom != null ->
-                            ChatScreen(openedRoom = openedChatRoom, onOpenRoom = { openedChatRoom = it }, onCloseRoom = { openedChatRoom = null })
+                            ChatScreen(openedRoom = openedChatRoom, onOpenRoom = { openedChatRoom = it }, onCloseRoom = { openedChatRoom = null }, onOpenProfile = { openedChatRoom = null; openedProfileAuthor = it })
                         key == "storage" ->
                             DataStorageScreen(onBack = { showDataStorage = false }, onCacheCleared = { loadAll() })
                         key == "speaking" ->
@@ -845,7 +845,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     onOpenMedia = { openedMedia = it },
                                     onOpenProfile = { openedProfileAuthor = it }
                                 )
-                                Tab.CHAT -> ChatScreen(openedRoom = openedChatRoom, onOpenRoom = { openedChatRoom = it }, onCloseRoom = { openedChatRoom = null })
+                                Tab.CHAT -> ChatScreen(openedRoom = openedChatRoom, onOpenRoom = { openedChatRoom = it }, onCloseRoom = { openedChatRoom = null }, onOpenProfile = { openedChatRoom = null; openedProfileAuthor = it })
                                 Tab.SETTINGS -> SettingsScreen(
                                     themeMode = themeMode,
                                     onThemeChange = { themeMode = it; UserStore.setThemeMode(context, it.name) },

@@ -118,7 +118,10 @@ import online.uzarticle.edu.ui.components.buildRichAnnotatedText
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.SentimentSatisfied
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import online.uzarticle.edu.data.ChatCacheStore
+import online.uzarticle.edu.data.PublicProfileData
 import online.uzarticle.edu.ui.components.ChatCustomEmojiPicker
 import online.uzarticle.edu.ui.components.CombinedChatInputTransformation
 import online.uzarticle.edu.ui.components.FirstRunMotionHint
@@ -210,7 +213,8 @@ private fun formatShortTime(raw: String): String {
 fun ChatScreen(
     openedRoom: ChatRoom?,
     onOpenRoom: (ChatRoom) -> Unit,
-    onCloseRoom: () -> Unit
+    onCloseRoom: () -> Unit,
+    onOpenProfile: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val token = remember { UserStore.getToken(context) }
@@ -524,28 +528,16 @@ fun ChatScreen(
                     val uid = u.optString("id")
                     val name = u.optString("name", "User")
                     val uname = u.optString("username", "")
+                    val avUrl = u.optString("avatar_url", "").trim()
+                    val bioText = u.optString("bio", "").trim()
                     val verified = u.optBoolean("verified", false)
                     val isMe = myUsername.isNotBlank() && uname.trim().removePrefix("@").lowercase() == myUsername
                     val isOpening = openingDmId == uid
+                    val profileHandle = uname.ifBlank { name }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = !isMe && !isOpening) {
-                                openingDmId = uid
-                                ArticleApi.openDirectChat(
-                                    context = context,
-                                    userId = uid,
-                                    username = uname,
-                                    onResult = { dmRoom ->
-                                        openingDmId = null
-                                        onOpenRoom(dmRoom)
-                                    },
-                                    onError = { err ->
-                                        openingDmId = null
-                                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                                    }
-                                )
-                            }
+                            .clickable { onOpenProfile(profileHandle) }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -556,12 +548,21 @@ fun ChatScreen(
                                 .background(Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF60A5FA)))),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = name.trim().take(1).uppercase().ifBlank { "U" },
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
+                            if (avUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = avUrl,
+                                    contentDescription = name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                )
+                            } else {
+                                Text(
+                                    text = name.trim().take(1).uppercase().ifBlank { "U" },
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -583,7 +584,11 @@ fun ChatScreen(
                                 }
                             }
                             Text(
-                                text = if (uname.isNotBlank()) "@$uname" else "Article Edu user",
+                                text = when {
+                                    bioText.isNotBlank() -> bioText
+                                    uname.isNotBlank() -> "@$uname"
+                                    else -> "Article Edu user"
+                                },
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -605,6 +610,22 @@ fun ChatScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(BrandBlue.copy(alpha = 0.14f))
+                                    .clickable {
+                                        openingDmId = uid
+                                        ArticleApi.openDirectChat(
+                                            context = context,
+                                            userId = uid,
+                                            username = uname,
+                                            onResult = { dmRoom ->
+                                                openingDmId = null
+                                                onOpenRoom(dmRoom)
+                                            },
+                                            onError = { err ->
+                                                openingDmId = null
+                                                Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                            }
+                                        )
+                                    }
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
@@ -823,7 +844,8 @@ private fun decodeReply(full: String): Pair<Pair<String, String>?, String> {
 @Composable
 private fun ChatRoomConversationScreen(
     room: ChatRoom,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenProfile: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val style = roomStyle(room)
@@ -836,6 +858,16 @@ private fun ChatRoomConversationScreen(
     var errorMsg by remember(room.id) { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val isDm = room.type.equals("dm", true) || room.type.equals("direct", true) || room.id.startsWith("dm_")
+    var partnerProfile by remember(room.id) { mutableStateOf<PublicProfileData?>(null) }
+    LaunchedEffect(room.id, isDm) {
+        if (isDm && room.title.isNotBlank()) {
+            ArticleApi.fetchPublicProfile(
+                context = context,
+                handle = room.title,
+                onResult = { data -> partnerProfile = data }
+            )
+        }
+    }
 
     // Offline Voice-to-Text state
     var isRecording by remember(room.id) { mutableStateOf(false) }
@@ -1074,13 +1106,39 @@ private fun ChatRoomConversationScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(style.gradient)),
+                        .background(Brush.linearGradient(style.gradient))
+                        .clickable(enabled = isDm) {
+                            onOpenProfile(partnerProfile?.username?.ifBlank { room.title } ?: room.title)
+                        },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(style.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    val pAv = partnerProfile?.avatarUrl.orEmpty()
+                    if (isDm && pAv.isNotBlank()) {
+                        AsyncImage(
+                            model = pAv,
+                            contentDescription = room.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        )
+                    } else if (isDm) {
+                        Text(
+                            text = room.title.trim().take(1).uppercase().ifBlank { "U" },
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    } else {
+                        Icon(style.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
                 }
                 Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(enabled = isDm) {
+                            onOpenProfile(partnerProfile?.username?.ifBlank { room.title } ?: room.title)
+                        }
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = room.title,

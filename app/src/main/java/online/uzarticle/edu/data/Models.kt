@@ -148,3 +148,31 @@ data class FlashcardItem(
     val meaning: String,
     val example: String
 )
+
+
+@Immutable
+data class ProfileAchievement(
+    val id: String,
+    val title: String,
+    val subtitle: String
+)
+
+@Immutable
+data class PublicProfileData(
+    val id: String,
+    val name: String,
+    val username: String,
+    val avatarUrl: String = "",
+    val bio: String = "",
+    val status: String = "",
+    val badge: String = "none",
+    val verified: Boolean = false,
+    val isPremium: Boolean = false,
+    val createdAt: String = "",
+    val mediaCount: Int = 0,
+    val viewsCount: Int = 0,
+    val xp: Int = 0,
+    val streak: Int = 0,
+    val focusSessions: Int = 0,
+    val achievements: List<ProfileAchievement> = emptyList()
+)

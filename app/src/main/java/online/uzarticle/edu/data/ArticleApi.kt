@@ -615,6 +615,75 @@ object ArticleApi {
         return out
     }
 
+    fun fetchPublicProfile(
+        context: Context,
+        handle: String,
+        onResult: (PublicProfileData?) -> Unit,
+        onError: (String) -> Unit = {}
+    ) {
+        val clean = handle.trim().removePrefix("@")
+        if (clean.isBlank()) {
+            onResult(null)
+            return
+        }
+        exec.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                val encoded = java.net.URLEncoder.encode(clean, "UTF-8").replace("+", "%20")
+                val url = URL("$BASE_URL/v1/users/$encoded")
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000; readTimeout = 12000; requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                }
+                if (conn.responseCode !in 200..299) {
+                    main.post { onResult(null) }
+                    return@execute
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+                val root = JSONObject(body)
+                val p = root.optJSONObject("profile") ?: run {
+                    main.post { onResult(null) }
+                    return@execute
+                }
+                val st = root.optJSONObject("stats")
+                val achArr = root.optJSONArray("achievements")
+                val achList = ArrayList<ProfileAchievement>()
+                if (achArr != null) {
+                    for (i in 0 until achArr.length()) {
+                        val ao = achArr.optJSONObject(i) ?: continue
+                        val t = ao.optString("title").trim()
+                        if (t.isNotBlank()) {
+                            achList.add(ProfileAchievement(ao.optString("id", "$i"), t, ao.optString("subtitle")))
+                        }
+                    }
+                }
+                val data = PublicProfileData(
+                    id = p.optString("id"),
+                    name = firstNonEmpty(p.optString("name"), clean),
+                    username = p.optString("username").trim().removePrefix("@"),
+                    avatarUrl = p.optString("avatar_url").trim(),
+                    bio = p.optString("bio").trim(),
+                    status = p.optString("status").trim(),
+                    badge = p.optString("badge", "none").trim(),
+                    verified = p.optBoolean("verified", false),
+                    isPremium = p.optBoolean("is_premium", false),
+                    createdAt = p.optString("created_at").trim(),
+                    mediaCount = st?.optInt("media_count", 0) ?: 0,
+                    viewsCount = st?.optInt("views_count", 0) ?: 0,
+                    xp = st?.optInt("xp", 0) ?: 0,
+                    streak = st?.optInt("streak", 0) ?: 0,
+                    focusSessions = st?.optInt("focus_sessions", 0) ?: 0,
+                    achievements = achList
+                )
+                main.post { onResult(data) }
+            } catch (e: Exception) {
+                main.post { onError(friendlyError(e)) }
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
     fun fetchParsedSpeaking(
         context: Context,
         onResult: (items: List<SpeakingPromptItem>, fromCache: Boolean) -> Unit,
