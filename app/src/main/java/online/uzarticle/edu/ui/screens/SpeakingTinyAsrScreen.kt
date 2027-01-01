@@ -138,7 +138,8 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
     val currentPart = partLabels[selectedIdx]
     val partPrompts = allPrompts.filter { it.part.equals(currentPart, ignoreCase = true) }.ifEmpty { defaultPrompts.filter { it.part == currentPart } }
     val activePrompt = partPrompts[promptOffset % partPrompts.size]
-    var selectedLang by remember { mutableStateOf("en") }
+    var selectedLang by remember { mutableStateOf("auto") }
+    var detectedLangLabel by remember { mutableStateOf("") }
     var committedText by remember { mutableStateOf("") }
     var partialText by remember { mutableStateOf("") }
     var isLoadingModel by remember { mutableStateOf(false) }
@@ -174,12 +175,24 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
         stopFlag.set(false)
         isRecording = true
         partialText = ""
-        val lang = selectedLang
+        val chosenLang = selectedLang
         Thread {
-            val session = TinyAsrEngine.startSession(lang)
-            if (session == 0L) {
+            val mainPre = android.os.Handler(android.os.Looper.getMainLooper())
+            if (chosenLang != "auto") {
+                val lRes = TinyAsrEngine.ensureLoaded(context, chosenLang)
+                if (lRes.isFailure) {
+                    mainPre.post {
+                        modelError = lRes.exceptionOrNull()?.message ?: "Language model unavailable."
+                        isRecording = false
+                    }
+                    return@Thread
+                }
+            }
+            var activeLang = if (chosenLang == "auto") "en" else chosenLang
+            var session = if (chosenLang == "auto" && TinyAsrEngine.isAutoDetectReady()) 0L else TinyAsrEngine.startSession(activeLang)
+            if (chosenLang != "auto" && session == 0L) {
                 val msg = TinyAsrEngine.lastError().ifBlank { "Could not start listening." }
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                mainPre.post {
                     modelError = msg
                     isRecording = false
                 }
@@ -213,11 +226,40 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
             val shortBuf = ShortArray(sr / 5)
             val floatBuf = FloatArray(shortBuf.size)
             runCatching { recorder.startRecording() }
+            val introChunks = ArrayList<FloatArray>()
+            var introSamples = 0
             while (!stopFlag.get()) {
                 val n = recorder.read(shortBuf, 0, shortBuf.size)
                 if (n > 0) {
                     for (i in 0 until n) floatBuf[i] = shortBuf[i] / 32768f
-                    val chunk = if (n == floatBuf.size) floatBuf else floatBuf.copyOf(n)
+                    val chunk = if (n == floatBuf.size) floatBuf.copyOf() else floatBuf.copyOf(n)
+                    if (session == 0L) {
+                        introChunks.add(chunk)
+                        introSamples += chunk.size
+                        if (introSamples >= (sr * 3) / 2) {
+                            val combined = FloatArray(introSamples)
+                            var pos = 0
+                            for (c in introChunks) {
+                                System.arraycopy(c, 0, combined, pos, c.size)
+                                pos += c.size
+                            }
+                            val cand = if (TinyAsrEngine.hasUzbekPack(context)) "en,ru,uz-Latn" else "en,ru"
+                            val det = TinyAsrEngine.detectLanguage(combined, cand)
+                            if (det != null && det.second >= 0.45f) {
+                                activeLang = det.first
+                            }
+                            TinyAsrEngine.ensureLoaded(context, activeLang)
+                            session = TinyAsrEngine.startSession(activeLang)
+                            main.post { detectedLangLabel = activeLang.uppercase() }
+                            if (session != 0L) {
+                                for (c in introChunks) {
+                                    TinyAsrEngine.pushAudio(session, c)
+                                }
+                            }
+                            introChunks.clear()
+                        }
+                        continue
+                    }
                     val ev = TinyAsrEngine.parseEvents(TinyAsrEngine.pushAudio(session, chunk))
                     if (ev.committedAppend.isNotEmpty() || ev.partial != null) {
                         main.post {
@@ -464,7 +506,7 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                         }
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("en" to "English", "ru" to "Russian", "uk" to "Ukrainian").forEach { (code, label) ->
+                            listOf("auto" to (if (detectedLangLabel.isNotBlank()) "Auto · $detectedLangLabel" else "Auto"), "uz" to "O‘zbek", "en" to "English", "ru" to "Русский").forEach { (code, label) ->
                                 FilterChip(
                                     selected = selectedLang == code,
                                     onClick = { if (!isRecording) selectedLang = code },

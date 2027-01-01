@@ -44,7 +44,7 @@ jobs:
       - name: Install cargo-ndk
         run: which cargo-ndk || cargo install cargo-ndk --locked
 
-      - name: Build libtinyasr.a & Bundle en-ru-uk Model
+      - name: Build libtinyasr.a & Bundle uz-en-ru + TinyLID Models
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.3.11579264
         run: |
@@ -60,8 +60,17 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/app/src/main/assets/models"
           cp /tmp/tinyasr/target/aarch64-linux-android/release/libtinyasr.a "$GITHUB_WORKSPACE/app/src/main/cpp/prebuilt/arm64-v8a/libtinyasr.a"
           cp include/tinyasr.h "$GITHUB_WORKSPACE/app/src/main/cpp/include/tinyasr.h"
+          cp include/tinylid.h "$GITHUB_WORKSPACE/app/src/main/cpp/include/tinylid.h"
           gunzip -c models/en-ru-uk.tzf.gz > "$GITHUB_WORKSPACE/app/src/main/assets/models/en-ru-uk.tzf"
           gunzip -c models/silero_vad.onnx.gz > "$GITHUB_WORKSPACE/app/src/main/assets/models/silero_vad.onnx"
+          if [ -f models/uz.tzf.gz ]; then
+            gunzip -c models/uz.tzf.gz > "$GITHUB_WORKSPACE/app/src/main/assets/models/uz.tzf"
+          elif [ -f models/uz-Latn.tzf.gz ]; then
+            gunzip -c models/uz-Latn.tzf.gz > "$GITHUB_WORKSPACE/app/src/main/assets/models/uz.tzf"
+          fi
+          if [ -f models/tinylid.bin.gz ]; then
+            gunzip -c models/tinylid.bin.gz > "$GITHUB_WORKSPACE/app/src/main/assets/models/tinylid.bin"
+          fi
           ls -lh "$GITHUB_WORKSPACE/app/src/main/cpp/prebuilt/arm64-v8a/libtinyasr.a" "$GITHUB_WORKSPACE/app/src/main/assets/models/"
 
       - name: Set up Gradle

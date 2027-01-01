@@ -5,14 +5,16 @@ import org.json.JSONArray
 import java.io.File
 
 /**
- * Offline on-device TinyASR engine (en-ru-uk + Silero VAD bundled inside APK assets).
+ * Offline on-device TinyASR engine (uz + en-ru-uk + Silero VAD + TinyLID auto-detect).
  * Zero network requests, zero popup dialogs.
  */
 object TinyAsrEngine {
     const val SAMPLE_RATE = 16_000
     private const val ASSET_DIR = "models"
-    private const val ASR_FILE = "en-ru-uk.tzf"
+    private const val ASR_EN_RU_FILE = "en-ru-uk.tzf"
+    private const val ASR_UZ_FILE = "uz.tzf"
     private const val VAD_FILE = "silero_vad.onnx"
+    private const val LID_FILE = "tinylid.bin"
 
     private val libraryLoaded: Boolean by lazy {
         runCatching {
@@ -22,7 +24,16 @@ object TinyAsrEngine {
     }
 
     @Volatile
-    private var modelHandle: Long = 0L
+    private var enRuHandle: Long = 0L
+
+    @Volatile
+    private var uzHandle: Long = 0L
+
+    @Volatile
+    private var lidHandle: Long = 0L
+
+    @Volatile
+    private var cachedOutDir: File? = null
 
     private external fun nativeGetLastError(): String
     private external fun nativeLoad(asrPath: String, vadPath: String): Long
@@ -36,25 +47,28 @@ object TinyAsrEngine {
     private external fun nativeFileFinish(fileHandle: Long)
     private external fun nativeFileNext(fileHandle: Long): String?
     private external fun nativeFileFree(fileHandle: Long)
+    private external fun nativeLidLoad(lidPath: String, vadPath: String): Long
+    private external fun nativeLidDetect(lidHandle: Long, pcm: FloatArray, candidates: String): String
+    private external fun nativeLidFree(lidHandle: Long)
 
     fun isNativeAvailable(): Boolean = libraryLoaded
 
-    @Synchronized
-    fun ensureLoaded(context: Context): Result<Unit> {
-        if (!libraryLoaded) {
-            return Result.failure(IllegalStateException("Voice recognition is unavailable on this device."))
+    private fun normalizeLang(lang: String): String {
+        val low = lang.trim().lowercase()
+        return when {
+            low.startsWith("uz") -> "uz"
+            low.startsWith("ru") -> "ru"
+            low.startsWith("uk") -> "uk"
+            else -> "en"
         }
-        if (modelHandle != 0L) return Result.success(Unit)
+    }
+
+    private fun apiLangCode(norm: String): String = if (norm == "uz") "uz-Latn" else norm
+
+    private fun hasAsset(context: Context, path: String): Boolean {
         return runCatching {
-            val outDir = File(context.applicationContext.filesDir, "tinyasr").apply { mkdirs() }
-            val asrOut = copyAssetIfNeeded(context, "$ASSET_DIR/$ASR_FILE", File(outDir, ASR_FILE))
-            val vadOut = copyAssetIfNeeded(context, "$ASSET_DIR/$VAD_FILE", File(outDir, VAD_FILE))
-            val h = nativeLoad(asrOut.absolutePath, vadOut.absolutePath)
-            if (h == 0L) {
-                throw IllegalStateException(nativeGetLastError().ifBlank { "Could not initialize voice recognition." })
-            }
-            modelHandle = h
-        }
+            context.assets.open(path).use { true }
+        }.getOrDefault(false)
     }
 
     private fun copyAssetIfNeeded(context: Context, assetPath: String, dest: File): File {
@@ -65,9 +79,69 @@ object TinyAsrEngine {
         return dest
     }
 
+    @Synchronized
+    fun ensureLoaded(context: Context, lang: String = "en"): Result<Unit> {
+        if (!libraryLoaded) {
+            return Result.failure(IllegalStateException("Voice recognition is unavailable on this device."))
+        }
+        val appCtx = context.applicationContext
+        val norm = normalizeLang(lang)
+        val outDir = (cachedOutDir ?: File(appCtx.filesDir, "tinyasr").apply { mkdirs() }).also {
+            cachedOutDir = it
+        }
+        return runCatching {
+            val vadOut = copyAssetIfNeeded(appCtx, "$ASSET_DIR/$VAD_FILE", File(outDir, VAD_FILE))
+
+            // Load TinyLID (~4 MiB) once if bundled
+            if (lidHandle == 0L && hasAsset(appCtx, "$ASSET_DIR/$LID_FILE")) {
+                val lidOut = copyAssetIfNeeded(appCtx, "$ASSET_DIR/$LID_FILE", File(outDir, LID_FILE))
+                val lh = nativeLidLoad(lidOut.absolutePath, vadOut.absolutePath)
+                if (lh != 0L) lidHandle = lh
+            }
+
+            if (norm == "uz") {
+                if (uzHandle != 0L) return@runCatching
+                if (!hasAsset(appCtx, "$ASSET_DIR/$ASR_UZ_FILE")) {
+                    throw IllegalStateException("Uzbek speech model is not bundled in this build.")
+                }
+                val uzOut = copyAssetIfNeeded(appCtx, "$ASSET_DIR/$ASR_UZ_FILE", File(outDir, ASR_UZ_FILE))
+                val h = nativeLoad(uzOut.absolutePath, vadOut.absolutePath)
+                if (h == 0L) throw IllegalStateException(nativeGetLastError().ifBlank { "Could not load Uzbek model." })
+                uzHandle = h
+            } else {
+                if (enRuHandle != 0L) return@runCatching
+                val asrOut = copyAssetIfNeeded(appCtx, "$ASSET_DIR/$ASR_EN_RU_FILE", File(outDir, ASR_EN_RU_FILE))
+                val h = nativeLoad(asrOut.absolutePath, vadOut.absolutePath)
+                if (h == 0L) throw IllegalStateException(nativeGetLastError().ifBlank { "Could not initialize voice recognition." })
+                enRuHandle = h
+            }
+        }
+    }
+
+    fun hasUzbekPack(context: Context): Boolean = hasAsset(context.applicationContext, "$ASSET_DIR/$ASR_UZ_FILE")
+    fun isAutoDetectReady(): Boolean = lidHandle != 0L
+
+    /**
+     * Detects spoken language among comma-separated candidates (default: "en,ru,uz-Latn").
+     * Returns Pair(normalizedCode, confidence) e.g. ("uz", 0.91f), or null if no speech detected.
+     */
+    fun detectLanguage(pcm: FloatArray, candidates: String = "en,ru,uz-Latn"): Pair<String, Float>? {
+        if (lidHandle == 0L || pcm.isEmpty()) return null
+        val raw = runCatching { nativeLidDetect(lidHandle, pcm, candidates) }.getOrNull().orEmpty()
+        if (raw.isBlank() || !raw.contains('|')) return null
+        val parts = raw.split('|', limit = 2)
+        val norm = normalizeLang(parts[0])
+        val prob = parts.getOrNull(1)?.toFloatOrNull() ?: 0f
+        return norm to prob
+    }
+
+    private fun handleFor(norm: String): Long = if (norm == "uz") uzHandle else enRuHandle
+
     fun startSession(lang: String = "en"): Long {
-        if (modelHandle == 0L) return 0L
-        return nativeSessionNew(modelHandle, lang)
+        val norm = normalizeLang(lang)
+        val h = handleFor(norm)
+        if (h == 0L) return 0L
+        return nativeSessionNew(h, apiLangCode(norm))
     }
 
     fun pushAudio(sessionHandle: Long, pcm: FloatArray): String {
@@ -84,7 +158,11 @@ object TinyAsrEngine {
         if (sessionHandle != 0L) nativeSessionFree(sessionHandle)
     }
 
-    fun fileNew(lang: String = "en"): Long = if (modelHandle == 0L) 0L else nativeFileNew(modelHandle, lang)
+    fun fileNew(lang: String = "en"): Long {
+        val norm = normalizeLang(lang)
+        val h = handleFor(norm)
+        return if (h == 0L) 0L else nativeFileNew(h, apiLangCode(norm))
+    }
     fun filePush(fileHandle: Long, pcm: FloatArray) { if (fileHandle != 0L) nativeFilePush(fileHandle, pcm) }
     fun fileFinish(fileHandle: Long) { if (fileHandle != 0L) nativeFileFinish(fileHandle) }
     fun fileNext(fileHandle: Long): String? = if (fileHandle == 0L) null else nativeFileNext(fileHandle)

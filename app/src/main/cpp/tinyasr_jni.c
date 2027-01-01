@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "tinyasr.h"
+#include "tinylid.h"
 
 static char g_last_err[512] = "";
 
@@ -195,4 +196,92 @@ Java_online_uzarticle_edu_data_TinyAsrEngine_nativeFileFree(
     (void)thiz;
     tinyasr_file *f = (tinyasr_file *)(intptr_t)file_handle;
     if (f) tinyasr_file_free(f);
+}
+
+static unsigned char *read_all_bytes(const char *path, size_t *out_len) {
+    if (out_len) *out_len = 0;
+    if (!path) return NULL;
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    if (sz <= 0) {
+        fclose(f);
+        return NULL;
+    }
+    rewind(f);
+    unsigned char *buf = (unsigned char *)malloc((size_t)sz);
+    if (!buf) {
+        fclose(f);
+        return NULL;
+    }
+    size_t got = fread(buf, 1, (size_t)sz, f);
+    fclose(f);
+    if (got != (size_t)sz) {
+        free(buf);
+        return NULL;
+    }
+    if (out_len) *out_len = got;
+    return buf;
+}
+
+JNIEXPORT jlong JNICALL
+Java_online_uzarticle_edu_data_TinyAsrEngine_nativeLidLoad(
+        JNIEnv *env, jobject thiz, jstring lid_path, jstring vad_path) {
+    (void)thiz;
+    if (!lid_path) return 0;
+    const char *c_lid = (*env)->GetStringUTFChars(env, lid_path, NULL);
+    size_t lid_len = 0;
+    unsigned char *lid_bytes = read_all_bytes(c_lid, &lid_len);
+    (*env)->ReleaseStringUTFChars(env, lid_path, c_lid);
+    if (!lid_bytes || lid_len == 0) {
+        if (lid_bytes) free(lid_bytes);
+        return 0;
+    }
+    TinylidModel *lid = tinylid_load(lid_bytes, lid_len);
+    free(lid_bytes);
+    if (!lid) return 0;
+
+    if (vad_path) {
+        const char *c_vad = (*env)->GetStringUTFChars(env, vad_path, NULL);
+        size_t vad_len = 0;
+        unsigned char *vad_bytes = read_all_bytes(c_vad, &vad_len);
+        (*env)->ReleaseStringUTFChars(env, vad_path, c_vad);
+        if (vad_bytes && vad_len > 0) {
+            tinylid_set_vad(lid, vad_bytes, vad_len);
+        }
+        if (vad_bytes) free(vad_bytes);
+    }
+    return (jlong)(intptr_t)lid;
+}
+
+JNIEXPORT jstring JNICALL
+Java_online_uzarticle_edu_data_TinyAsrEngine_nativeLidDetect(
+        JNIEnv *env, jobject thiz, jlong lid_handle, jfloatArray pcm, jstring candidates) {
+    (void)thiz;
+    TinylidModel *lid = (TinylidModel *)(intptr_t)lid_handle;
+    if (!lid || !pcm) return (*env)->NewStringUTF(env, "");
+    jsize len = (*env)->GetArrayLength(env, pcm);
+    if (len <= 0) return (*env)->NewStringUTF(env, "");
+    jfloat *buf = (*env)->GetFloatArrayElements(env, pcm, NULL);
+    if (!buf) return (*env)->NewStringUTF(env, "");
+    const char *c_cand = candidates ? (*env)->GetStringUTFChars(env, candidates, NULL) : "en,ru,uz-Latn";
+    char lang[32] = "";
+    float prob = 0.0f;
+    int rc = tinylid_detect(lid, buf, (size_t)len, c_cand, lang, sizeof(lang), &prob);
+    if (candidates) (*env)->ReleaseStringUTFChars(env, candidates, c_cand);
+    (*env)->ReleaseFloatArrayElements(env, pcm, buf, JNI_ABORT);
+    if (rc != 1 || lang[0] == ' ') return (*env)->NewStringUTF(env, "");
+    char out[64];
+    snprintf(out, sizeof(out), "%s|%.4f", lang, prob);
+    return (*env)->NewStringUTF(env, out);
+}
+
+JNIEXPORT void JNICALL
+Java_online_uzarticle_edu_data_TinyAsrEngine_nativeLidFree(
+        JNIEnv *env, jobject thiz, jlong lid_handle) {
+    (void)env;
+    (void)thiz;
+    TinylidModel *lid = (TinylidModel *)(intptr_t)lid_handle;
+    if (lid) tinylid_free(lid);
 }
