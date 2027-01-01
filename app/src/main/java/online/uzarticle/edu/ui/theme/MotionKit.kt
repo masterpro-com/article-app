@@ -109,32 +109,15 @@ fun Modifier.floatingGlassPill(
     val fillBrush = if (isDark) {
         Brush.verticalGradient(
             listOf(
-                Color(0xFF1E293B).copy(alpha = 0.80f),
-                Color(0xFF0F172A).copy(alpha = 0.88f)
+                Color(0xFF0F172A).copy(alpha = 0.54f),
+                Color(0xFF0B1220).copy(alpha = 0.64f)
             )
         )
     } else {
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = 0.88f),
-                Color(0xFFF1F5F9).copy(alpha = 0.82f)
-            )
-        )
-    }
-    val rimBrush = if (isDark) {
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.24f),
-                Color.White.copy(alpha = 0.06f),
-                Color.White.copy(alpha = 0.12f)
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.96f),
-                Color(0xFFCBD5E1).copy(alpha = 0.35f),
-                Color.White.copy(alpha = 0.72f)
+                Color.White.copy(alpha = 0.64f),
+                Color(0xFFF1F5F9).copy(alpha = 0.56f)
             )
         )
     }
@@ -142,8 +125,8 @@ fun Modifier.floatingGlassPill(
         .shadow(
             elevation = elevation,
             shape = shape,
-            ambientColor = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF0F172A).copy(alpha = 0.12f),
-            spotColor = if (isDark) Color.Black.copy(alpha = 0.50f) else Color(0xFF0F172A).copy(alpha = 0.14f)
+            ambientColor = if (isDark) Color.Black.copy(alpha = 0.18f) else Color(0xFF0F172A).copy(alpha = 0.05f),
+            spotColor = if (isDark) Color.Black.copy(alpha = 0.22f) else Color(0xFF0F172A).copy(alpha = 0.06f)
         )
         .clip(shape)
         .background(fillBrush, shape)

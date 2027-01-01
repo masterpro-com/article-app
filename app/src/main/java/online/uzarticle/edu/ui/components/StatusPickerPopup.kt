@@ -243,11 +243,6 @@ fun StatusPickerPopup(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(if (active) BrandBlue.copy(alpha = 0.16f) else inputBg)
-                                .border(
-                                    width = if (active) 1.dp else 0.dp,
-                                    color = if (active) BrandBlue else Color.Transparent,
-                                    shape = RoundedCornerShape(50)
-                                )
                                 .clickable { durationMs = ms }
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {

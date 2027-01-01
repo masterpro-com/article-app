@@ -551,7 +551,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     .floatingGlassPill(
                                         shape = RoundedCornerShape(22.dp),
                                         dark = isNavDark,
-                                        elevation = 8.dp
+                                        elevation = 4.dp
                                     )
                                     .clickable { openedMedia = activeMedia }
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -599,7 +599,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                 .floatingGlassPill(
                                     shape = RoundedCornerShape(30.dp),
                                     dark = isNavDark,
-                                    elevation = 10.dp
+                                    elevation = 4.dp
                                 )
                                 .padding(horizontal = 6.dp, vertical = 6.dp)
                         ) {
@@ -613,8 +613,8 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                             val pillFill = if (isNavDark) {
                                 Brush.verticalGradient(
                                     listOf(
-                                        BrandBlue.copy(alpha = 0.30f),
-                                        BrandBlue.copy(alpha = 0.16f)
+                                        BrandBlue.copy(alpha = 0.24f),
+                                        BrandBlue.copy(alpha = 0.13f)
                                     )
                                 )
                             } else {
@@ -625,12 +625,6 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                                     )
                                 )
                             }
-                            val pillRim = Brush.verticalGradient(
-                                listOf(
-                                    if (isNavDark) Color.White.copy(alpha = 0.28f) else BrandBlue.copy(alpha = 0.32f),
-                                    BrandBlue.copy(alpha = if (isNavDark) 0.18f else 0.10f)
-                                )
-                            )
                             // Gliding liquid-glass capsule behind active tab
                             Box(
                                 modifier = Modifier

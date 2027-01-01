@@ -406,7 +406,6 @@ fun ChatCustomEmojiPicker(
                                 .height(54.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(chipBg)
-                                .border(1.dp, borderCol, RoundedCornerShape(14.dp))
                                 .clickable {
                                     if (isPremium) onInsertEmoji(item.token)
                                     else onLockedTap()
