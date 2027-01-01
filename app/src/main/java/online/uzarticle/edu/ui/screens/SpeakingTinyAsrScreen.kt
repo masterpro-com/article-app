@@ -8,7 +8,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.media.AudioManager
 import android.media.MediaRecorder
+import android.media.ToneGenerator
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
@@ -52,7 +55,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -62,6 +69,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,7 +91,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import online.uzarticle.edu.data.ArticleApi
+import android.os.Build
 import online.uzarticle.edu.data.SpeakingPromptItem
+import online.uzarticle.edu.data.SpeakingSimNotifier
+import online.uzarticle.edu.data.SpeakingSimSnapshot
+import online.uzarticle.edu.data.SpeakingSimStore
 import online.uzarticle.edu.data.TinyAsrEngine
 import online.uzarticle.edu.ui.theme.BrandEmerald
 import java.util.concurrent.atomic.AtomicBoolean
@@ -128,6 +140,68 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
     var promptOffset by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
+        val saved = SpeakingSimStore.load(context)
+        if (saved.active && saved.phase in 1..3) {
+            selectedIdx = 1 // Part 2
+            simEnabled = true
+            simNotes = saved.notes
+            if (saved.transcript.isNotBlank()) committedText = saved.transcript
+            val now = System.currentTimeMillis()
+            val rem = saved.remainingSeconds(now)
+            when (saved.phase) {
+                1 -> {
+                    if (rem > 0) {
+                        simPhase = 1
+                        simEndAtMs = saved.endAtMs
+                        simSecondsLeft = rem
+                        SpeakingSimNotifier.showCountdown(context, 1, saved.promptTopic, saved.endAtMs)
+                    } else {
+                        val nextEnd = now + 120_000L
+                        simPhase = 2
+                        simEndAtMs = nextEnd
+                        simSpeakStartedAtMs = now
+                        simSecondsLeft = 120
+                        simSpeakDuration = 0
+                        persistSim(active = true, phase = 2, endAt = nextEnd, speakStart = now, speakDur = 0)
+                        SpeakingSimNotifier.showCountdown(context, 2, saved.promptTopic, nextEnd)
+                    }
+                }
+                2 -> {
+                    if (rem > 0) {
+                        simPhase = 2
+                        simEndAtMs = saved.endAtMs
+                        simSpeakStartedAtMs = if (saved.speakStartedAtMs > 0L) saved.speakStartedAtMs else (now - ((120 - rem) * 1000L))
+                        simSecondsLeft = rem
+                        simSpeakDuration = (120 - rem).coerceIn(0, 120)
+                        secondsElapsed = simSpeakDuration
+                        SpeakingSimNotifier.showCountdown(context, 2, saved.promptTopic, saved.endAtMs)
+                    } else {
+                        simPhase = 3
+                        simEndAtMs = 0L
+                        simSecondsLeft = 0
+                        simSpeakDuration = saved.speakDurationSec.coerceAtLeast(120)
+                        persistSim(active = true, phase = 3, endAt = 0L, speakDur = simSpeakDuration)
+                        SpeakingSimNotifier.cancel(context)
+                    }
+                }
+                3 -> {
+                    simPhase = 3
+                    simEndAtMs = 0L
+                    simSecondsLeft = 0
+                    simSpeakDuration = saved.speakDurationSec
+                    SpeakingSimNotifier.cancel(context)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(simNotes, committedText, simPhase, simEnabled) {
+        if (simEnabled && simPhase in 1..3) {
+            persistSim()
+        }
+    }
+
+    LaunchedEffect(Unit) {
         ArticleApi.fetchParsedSpeaking(
             context = context,
             onResult = { list, _ -> if (list.isNotEmpty()) allPrompts = list },
@@ -148,6 +222,73 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
     var isRecording by remember { mutableStateOf(false) }
     var secondsElapsed by remember { mutableIntStateOf(0) }
     val stopFlag = remember { AtomicBoolean(false) }
+    // Part 2 Timed Exam Simulator (0 = Practice, 1 = Prep 1:00, 2 = Speak 2:00, 3 = Review)
+    // Backed by durable non-cache SharedPreferences + wall-clock deadline + pinned notification
+    var simEnabled by remember { mutableStateOf(false) }
+    var simPhase by remember { mutableIntStateOf(0) }
+    var simEndAtMs by remember { mutableLongStateOf(0L) }
+    var simSpeakStartedAtMs by remember { mutableLongStateOf(0L) }
+    var simSecondsLeft by remember { mutableIntStateOf(60) }
+    var simNotes by remember { mutableStateOf("") }
+    var simSpeakDuration by remember { mutableIntStateOf(0) }
+
+    fun persistSim(
+        active: Boolean = simEnabled,
+        phase: Int = simPhase,
+        endAt: Long = simEndAtMs,
+        speakStart: Long = simSpeakStartedAtMs,
+        speakDur: Int = simSpeakDuration,
+        notes: String = simNotes,
+        transcript: String = committedText
+    ) {
+        if (!active || phase == 0) {
+            SpeakingSimStore.clear(context)
+        } else {
+            SpeakingSimStore.save(
+                context,
+                SpeakingSimSnapshot(
+                    active = true,
+                    phase = phase,
+                    endAtMs = endAt,
+                    speakStartedAtMs = speakStart,
+                    speakDurationSec = speakDur,
+                    promptId = activePrompt.id,
+                    promptTopic = activePrompt.topic,
+                    notes = notes,
+                    transcript = transcript
+                )
+            )
+        }
+    }
+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && simEnabled && (simPhase == 1 || simPhase == 2) && simEndAtMs > System.currentTimeMillis()) {
+            SpeakingSimNotifier.showCountdown(context, simPhase, activePrompt.topic, simEndAtMs)
+        }
+    }
+
+    fun requestNotifIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val ok = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!ok) notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    fun playSimBeep(isEnd: Boolean = false) {
+        runCatching {
+            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70)
+            tg.startTone(
+                if (isEnd) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_BEEP,
+                if (isEnd) 320 else 180
+            )
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { tg.release() } }, 500L)
+        }
+    }
 
     LaunchedEffect(Unit) {
         isLoadingModel = true
@@ -166,6 +307,51 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
         while (isRecording) {
             delay(1000L)
             secondsElapsed += 1
+        }
+    }
+
+    LaunchedEffect(simPhase, simEnabled, simEndAtMs) {
+        if (!simEnabled || simEndAtMs <= 0L) return@LaunchedEffect
+        if (simPhase == 1) {
+            while (simPhase == 1) {
+                val rem = ((simEndAtMs - System.currentTimeMillis() + 999L) / 1000L).toInt().coerceAtLeast(0)
+                simSecondsLeft = rem
+                if (rem <= 0) break
+                delay(500L)
+            }
+            if (simPhase == 1 && simSecondsLeft <= 0) {
+                playSimBeep(false)
+                val now = System.currentTimeMillis()
+                val nextEnd = now + 120_000L
+                simPhase = 2
+                simEndAtMs = nextEnd
+                simSpeakStartedAtMs = now
+                simSecondsLeft = 120
+                secondsElapsed = 0
+                simSpeakDuration = 0
+                committedText = ""
+                partialText = ""
+                persistSim(active = true, phase = 2, endAt = nextEnd, speakStart = now, speakDur = 0, transcript = "")
+                SpeakingSimNotifier.showCountdown(context, 2, activePrompt.topic, nextEnd)
+            }
+        } else if (simPhase == 2) {
+            while (simPhase == 2) {
+                val now = System.currentTimeMillis()
+                val rem = ((simEndAtMs - now + 999L) / 1000L).toInt().coerceAtLeast(0)
+                simSecondsLeft = rem
+                simSpeakDuration = (120 - rem).coerceIn(0, 120)
+                if (rem <= 0) break
+                delay(500L)
+            }
+            if (simPhase == 2 && simSecondsLeft <= 0) {
+                playSimBeep(true)
+                stopFlag.set(true)
+                simPhase = 3
+                simEndAtMs = 0L
+                persistSim(active = true, phase = 3, endAt = 0L, speakDur = 120)
+                val wc = if (committedText.isBlank()) 0 else committedText.trim().split(Regex("\\s+")).size
+                SpeakingSimNotifier.showComplete(context, activePrompt.topic, wc)
+            }
         }
     }
 
@@ -298,12 +484,26 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
         else Toast.makeText(context, "Microphone permission is required.", Toast.LENGTH_SHORT).show()
     }
 
+    LaunchedEffect(simPhase, simEnabled, modelReady) {
+        if (simEnabled && simPhase == 2 && modelReady && !isRecording) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) startRecording()
+            else permLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
     val fullText = listOf(committedText, partialText).filter { it.isNotBlank() }.joinToString(" ").trim()
     val wordCount = if (fullText.isBlank()) 0 else fullText.split(Regex("\\s+")).size
     val wpm = if (secondsElapsed >= 3 && wordCount > 0) ((wordCount * 60f) / secondsElapsed).toInt() else 0
     val mins = secondsElapsed / 60
     val secs = secondsElapsed % 60
     val formattedTime = "%d:%02d".format(mins, secs)
+    val fillerRegex = remember { Regex("\\b(um+|uh+|er+|ah+|like|you know|actually|basically|literally)\\b", RegexOption.IGNORE_CASE) }
+    val fillerCount = remember(fullText) { if (fullText.isBlank()) 0 else fillerRegex.findAll(fullText).count() }
+    val simTimeFormatted = "%d:%02d".format(simSecondsLeft / 60, simSecondsLeft % 60)
 
     val pulseTransition = rememberInfiniteTransition(label = "micPulse")
     val pulseScale by pulseTransition.animateFloat(
@@ -412,7 +612,7 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
-                                    .clickable { selectedIdx = idx; promptOffset = 0 }
+                                    .clickable { selectedIdx = idx; promptOffset = 0; if (simPhase != 0) { stopFlag.set(true); simPhase = 0; simEnabled = false; simEndAtMs = 0L; SpeakingSimStore.clear(context); SpeakingSimNotifier.cancel(context) } }
                                     .padding(vertical = 9.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -512,6 +712,255 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                                     onClick = { if (!isRecording) selectedLang = code },
                                     label = { Text(label, fontSize = 12.sp) }
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Part 2 Timed Exam Simulator (1-min Prep + 2-min Speak + Local Review)
+            if (currentPart == "Part 2") {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Part 2 Exam Simulator",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (simPhase == 1 || simPhase == 2) "Pinned in notifications · Saved automatically" else "1 min preparation · 2 min speaking",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = when (simPhase) {
+                                        1 -> Color(0xFF0284C7).copy(alpha = 0.14f)
+                                        2 -> Color(0xFFDC2626).copy(alpha = 0.14f)
+                                        3 -> BrandEmerald.copy(alpha = 0.14f)
+                                        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                    }
+                                ) {
+                                    Text(
+                                        text = when (simPhase) {
+                                            1 -> "PREP · $simTimeFormatted"
+                                            2 -> "SPEAK · $simTimeFormatted"
+                                            3 -> "COMPLETE"
+                                            else -> "READY"
+                                        },
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when (simPhase) {
+                                            1 -> Color(0xFF0284C7)
+                                            2 -> Color(0xFFDC2626)
+                                            3 -> BrandEmerald
+                                            else -> MaterialTheme.colorScheme.primary
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            when (simPhase) {
+                                0 -> {
+                                    Button(
+                                        onClick = {
+                                            val now = System.currentTimeMillis()
+                                            val endAt = now + 60_000L
+                                            simEnabled = true
+                                            simPhase = 1
+                                            simEndAtMs = endAt
+                                            simSpeakStartedAtMs = 0L
+                                            simSecondsLeft = 60
+                                            simNotes = ""
+                                            simSpeakDuration = 0
+                                            committedText = ""
+                                            partialText = ""
+                                            secondsElapsed = 0
+                                            persistSim(active = true, phase = 1, endAt = endAt, speakStart = 0L, speakDur = 0, notes = "", transcript = "")
+                                            requestNotifIfNeeded()
+                                            SpeakingSimNotifier.showCountdown(context, 1, activePrompt.topic, endAt)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Start Exam Simulation (1:00 + 2:00)")
+                                    }
+                                }
+                                1 -> {
+                                    val prepProgress = (60f - simSecondsLeft) / 60f
+                                    LinearProgressIndicator(
+                                        progress = { prepProgress.coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                                    )
+                                    OutlinedTextField(
+                                        value = simNotes,
+                                        onValueChange = { simNotes = it },
+                                        label = { Text("Quick notes (keywords only)") },
+                                        placeholder = { Text("Write 3–4 bullet ideas...") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        maxLines = 3
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                simPhase = 0
+                                                simEnabled = false
+                                                simEndAtMs = 0L
+                                                SpeakingSimStore.clear(context)
+                                                SpeakingSimNotifier.cancel(context)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text("Cancel")
+                                        }
+                                        Button(
+                                            onClick = {
+                                                playSimBeep(false)
+                                                val now = System.currentTimeMillis()
+                                                val nextEnd = now + 120_000L
+                                                simPhase = 2
+                                                simEndAtMs = nextEnd
+                                                simSpeakStartedAtMs = now
+                                                simSecondsLeft = 120
+                                                secondsElapsed = 0
+                                                simSpeakDuration = 0
+                                                committedText = ""
+                                                partialText = ""
+                                                persistSim(active = true, phase = 2, endAt = nextEnd, speakStart = now, speakDur = 0, transcript = "")
+                                                SpeakingSimNotifier.showCountdown(context, 2, activePrompt.topic, nextEnd)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text("Start Speaking Now")
+                                        }
+                                    }
+                                }
+                                2 -> {
+                                    val speakProgress = (120f - simSecondsLeft) / 120f
+                                    val barColor = when {
+                                        simSecondsLeft <= 15 -> Color(0xFFDC2626)
+                                        simSecondsLeft <= 60 -> BrandEmerald
+                                        else -> MaterialTheme.colorScheme.primary
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { speakProgress.coerceIn(0f, 1f) },
+                                        color = barColor,
+                                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                                    )
+                                    Text(
+                                        text = if (simSecondsLeft > 60) "Keep going — aim for at least 1:30 of continuous speech."
+                                        else if (simSecondsLeft > 15) "Great pace — start wrapping up your final bullet point."
+                                        else "Finishing up — conclude with one clear sentence.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (simNotes.isNotBlank()) {
+                                        Text(
+                                            text = "Notes: $simNotes",
+                                            fontSize = 12.sp,
+                                            fontStyle = FontStyle.Italic,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            playSimBeep(true)
+                                            stopFlag.set(true)
+                                            simPhase = 3
+                                            simEndAtMs = 0L
+                                            persistSim(active = true, phase = 3, endAt = 0L, speakDur = simSpeakDuration)
+                                            SpeakingSimNotifier.showComplete(context, activePrompt.topic, wordCount)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text("Finish Early & View Summary")
+                                    }
+                                }
+                                3 -> {
+                                    val durLabel = "%d:%02d / 2:00".format(simSpeakDuration / 60, simSpeakDuration % 60)
+                                    val lenHint = when {
+                                        wordCount >= 220 -> "Strong length"
+                                        wordCount >= 140 -> "Good length"
+                                        else -> "Aim for 180+ words"
+                                    }
+                                    val paceHint = when {
+                                        wpm in 115..160 -> "Natural pace"
+                                        wpm > 160 -> "Slightly fast"
+                                        wpm > 0 -> "Slightly slow"
+                                        else -> "No audio detected"
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        SpeakingMetricCard("Time", durLabel, Icons.Rounded.Timer, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                                        SpeakingMetricCard("Words", "$wordCount", Icons.Rounded.TextFields, Color(0xFF0284C7), Modifier.weight(1f))
+                                        SpeakingMetricCard("Fillers", "$fillerCount", Icons.Rounded.Speed, if (fillerCount <= 4) BrandEmerald else Color(0xFFD97706), Modifier.weight(1f))
+                                    }
+                                    Text(
+                                        text = "$lenHint · $paceHint ($wpm WPM) · $fillerCount filler words (um/uh/like/actually).",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                simPhase = 0
+                                                simEnabled = false
+                                                simEndAtMs = 0L
+                                                committedText = ""
+                                                partialText = ""
+                                                secondsElapsed = 0
+                                                SpeakingSimStore.clear(context)
+                                                SpeakingSimNotifier.cancel(context)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text("Try Again")
+                                        }
+                                        Button(
+                                            onClick = {
+                                                promptOffset += 1
+                                                val now = System.currentTimeMillis()
+                                                val endAt = now + 60_000L
+                                                simPhase = 1
+                                                simEndAtMs = endAt
+                                                simSpeakStartedAtMs = 0L
+                                                simSecondsLeft = 60
+                                                simNotes = ""
+                                                simSpeakDuration = 0
+                                                committedText = ""
+                                                partialText = ""
+                                                secondsElapsed = 0
+                                                persistSim(active = true, phase = 1, endAt = endAt, speakStart = 0L, speakDur = 0, notes = "", transcript = "")
+                                                SpeakingSimNotifier.showCountdown(context, 1, activePrompt.topic, endAt)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text("Next Cue Card")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
