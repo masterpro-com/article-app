@@ -140,68 +140,6 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
     var promptOffset by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
-        val saved = SpeakingSimStore.load(context)
-        if (saved.active && saved.phase in 1..3) {
-            selectedIdx = 1 // Part 2
-            simEnabled = true
-            simNotes = saved.notes
-            if (saved.transcript.isNotBlank()) committedText = saved.transcript
-            val now = System.currentTimeMillis()
-            val rem = saved.remainingSeconds(now)
-            when (saved.phase) {
-                1 -> {
-                    if (rem > 0) {
-                        simPhase = 1
-                        simEndAtMs = saved.endAtMs
-                        simSecondsLeft = rem
-                        SpeakingSimNotifier.showCountdown(context, 1, saved.promptTopic, saved.endAtMs)
-                    } else {
-                        val nextEnd = now + 120_000L
-                        simPhase = 2
-                        simEndAtMs = nextEnd
-                        simSpeakStartedAtMs = now
-                        simSecondsLeft = 120
-                        simSpeakDuration = 0
-                        persistSim(active = true, phase = 2, endAt = nextEnd, speakStart = now, speakDur = 0)
-                        SpeakingSimNotifier.showCountdown(context, 2, saved.promptTopic, nextEnd)
-                    }
-                }
-                2 -> {
-                    if (rem > 0) {
-                        simPhase = 2
-                        simEndAtMs = saved.endAtMs
-                        simSpeakStartedAtMs = if (saved.speakStartedAtMs > 0L) saved.speakStartedAtMs else (now - ((120 - rem) * 1000L))
-                        simSecondsLeft = rem
-                        simSpeakDuration = (120 - rem).coerceIn(0, 120)
-                        secondsElapsed = simSpeakDuration
-                        SpeakingSimNotifier.showCountdown(context, 2, saved.promptTopic, saved.endAtMs)
-                    } else {
-                        simPhase = 3
-                        simEndAtMs = 0L
-                        simSecondsLeft = 0
-                        simSpeakDuration = saved.speakDurationSec.coerceAtLeast(120)
-                        persistSim(active = true, phase = 3, endAt = 0L, speakDur = simSpeakDuration)
-                        SpeakingSimNotifier.cancel(context)
-                    }
-                }
-                3 -> {
-                    simPhase = 3
-                    simEndAtMs = 0L
-                    simSecondsLeft = 0
-                    simSpeakDuration = saved.speakDurationSec
-                    SpeakingSimNotifier.cancel(context)
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(simNotes, committedText, simPhase, simEnabled) {
-        if (simEnabled && simPhase in 1..3) {
-            persistSim()
-        }
-    }
-
-    LaunchedEffect(Unit) {
         ArticleApi.fetchParsedSpeaking(
             context = context,
             onResult = { list, _ -> if (list.isNotEmpty()) allPrompts = list },
@@ -278,6 +216,69 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
             if (!ok) notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+
+    LaunchedEffect(Unit) {
+        val saved = SpeakingSimStore.load(context)
+        if (saved.active && saved.phase in 1..3) {
+            selectedIdx = 1 // Part 2
+            simEnabled = true
+            simNotes = saved.notes
+            if (saved.transcript.isNotBlank()) committedText = saved.transcript
+            val now = System.currentTimeMillis()
+            val rem = saved.remainingSeconds(now)
+            when (saved.phase) {
+                1 -> {
+                    if (rem > 0) {
+                        simPhase = 1
+                        simEndAtMs = saved.endAtMs
+                        simSecondsLeft = rem
+                        SpeakingSimNotifier.showCountdown(context, 1, saved.promptTopic, saved.endAtMs)
+                    } else {
+                        val nextEnd = now + 120_000L
+                        simPhase = 2
+                        simEndAtMs = nextEnd
+                        simSpeakStartedAtMs = now
+                        simSecondsLeft = 120
+                        simSpeakDuration = 0
+                        persistSim(active = true, phase = 2, endAt = nextEnd, speakStart = now, speakDur = 0)
+                        SpeakingSimNotifier.showCountdown(context, 2, saved.promptTopic, nextEnd)
+                    }
+                }
+                2 -> {
+                    if (rem > 0) {
+                        simPhase = 2
+                        simEndAtMs = saved.endAtMs
+                        simSpeakStartedAtMs = if (saved.speakStartedAtMs > 0L) saved.speakStartedAtMs else (now - ((120 - rem) * 1000L))
+                        simSecondsLeft = rem
+                        simSpeakDuration = (120 - rem).coerceIn(0, 120)
+                        secondsElapsed = simSpeakDuration
+                        SpeakingSimNotifier.showCountdown(context, 2, saved.promptTopic, saved.endAtMs)
+                    } else {
+                        simPhase = 3
+                        simEndAtMs = 0L
+                        simSecondsLeft = 0
+                        simSpeakDuration = saved.speakDurationSec.coerceAtLeast(120)
+                        persistSim(active = true, phase = 3, endAt = 0L, speakDur = simSpeakDuration)
+                        SpeakingSimNotifier.cancel(context)
+                    }
+                }
+                3 -> {
+                    simPhase = 3
+                    simEndAtMs = 0L
+                    simSecondsLeft = 0
+                    simSpeakDuration = saved.speakDurationSec
+                    SpeakingSimNotifier.cancel(context)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(simNotes, committedText, simPhase, simEnabled) {
+        if (simEnabled && simPhase in 1..3) {
+            persistSim()
+        }
+    }
+
 
     fun playSimBeep(isEnd: Boolean = false) {
         runCatching {
