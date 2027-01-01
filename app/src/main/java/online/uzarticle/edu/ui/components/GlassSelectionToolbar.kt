@@ -214,6 +214,7 @@ fun GlassTextToolbarContainer(
     articleTitle: String,
     onHighlight: (text: String, colorKey: String) -> Unit,
     onTranslate: (text: String) -> Unit,
+    onOpenQuoteReel: ((quote: String, articleTitle: String) -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
