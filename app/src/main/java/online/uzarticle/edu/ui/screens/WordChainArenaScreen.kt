@@ -110,6 +110,7 @@ private data class WcRoom(
     val winnerId: String,
     val winnerName: String,
     val hostId: String,
+    val myUserId: String,
     val activeUserId: String,
     val activeUserName: String,
     val shareUrl: String,
@@ -151,6 +152,7 @@ private fun parseWcRoom(o: JSONObject?): WcRoom? {
         winnerId = o.optString("winner_id", ""),
         winnerName = o.optString("winner_name", ""),
         hostId = o.optString("host_id", ""),
+        myUserId = o.optString("my_user_id", ""),
         activeUserId = o.optString("active_user_id", ""),
         activeUserName = o.optString("active_user_name", ""),
         shareUrl = o.optString("share_url", "https://go.uzarticle.online/w/${o.optString("code")}"),
@@ -197,7 +199,7 @@ fun WordChainArenaScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val token = remember { UserStore.getToken(context) }
-    val myId = remember { UserStore.getUserId(context) }
+    var myId by remember { mutableStateOf("") }
 
     var selectedMode by remember { mutableStateOf("experimental") }
     var maxPlayersSlider by remember { mutableFloatStateOf(6f) }
@@ -238,6 +240,11 @@ fun WordChainArenaScreen(
     }
 
     // Lightweight delta polling every 1.5s while in a room
+    LaunchedEffect(room?.myUserId) {
+        val uid = room?.myUserId.orEmpty()
+        if (uid.isNotBlank()) myId = uid
+    }
+
     LaunchedEffect(room?.code, room?.status) {
         val r = room ?: return@LaunchedEffect
         if (r.status == "finished") return@LaunchedEffect
