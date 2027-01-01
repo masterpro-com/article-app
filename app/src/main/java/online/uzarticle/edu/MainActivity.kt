@@ -141,6 +141,7 @@ import online.uzarticle.edu.ui.screens.WritingScreen
 import online.uzarticle.edu.ui.screens.VocabularyScreen
 import online.uzarticle.edu.ui.screens.PdfLibraryScreen
 import online.uzarticle.edu.ui.screens.OfflineGamesScreen
+import online.uzarticle.edu.ui.screens.WordChainArenaScreen
 import online.uzarticle.edu.ui.screens.PremiumHubScreen
 import online.uzarticle.edu.ui.screens.QuoteReelScreen
 import online.uzarticle.edu.ui.screens.FocusChallengeScreen
@@ -379,6 +380,8 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     var showPdfLibrary by remember { mutableStateOf(false) }
     var showSubtitleStudio by remember { mutableStateOf(false) }
     var showOfflineGames by remember { mutableStateOf(false) }
+    var showWordChain by remember { mutableStateOf(false) }
+    var wordChainJoinCode by remember { mutableStateOf("") }
     var showPremium by remember { mutableStateOf(false) }
     var showQuoteReel by remember { mutableStateOf(false) }
     var showFocusChallenge by remember { mutableStateOf(false) }
@@ -427,11 +430,27 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
     }
 
     LaunchedEffect(Unit) {
+        val data = (context as? android.app.Activity)?.intent?.data
+        val rawPath = data?.path.orEmpty()
+        val invite = when {
+            data?.scheme == "https" && data.host == "go.uzarticle.online" && rawPath.startsWith("/w/") ->
+                rawPath.removePrefix("/w/").trim('/').uppercase()
+            data?.scheme == "articleedu" && data.host == "w" ->
+                rawPath.trim('/').uppercase()
+            else -> ""
+        }
+        if (invite.length in 4..10) {
+            wordChainJoinCode = invite
+            showWordChain = true
+        }
+    }
+
+    LaunchedEffect(Unit) {
         loadAll()
         checkUpdates(false)
     }
 
-    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showWritingCheck || showVocabulary || showPdfLibrary || showSubtitleStudio || showOfflineGames || showPremium || showQuoteReel || showFocusChallenge || inAppBrowserUrl != null || showLearnHub || showSecurityDevices
+    val showDetail = openedArticle != null || openedMedia != null || openedChatRoom != null || showDataStorage || showSpeaking || showSaved || showGrammar || showListening || showCards || openedProfileAuthor != null || showEditProfile || showWallet || showLeaderboard || showWheel || showWriting || showWritingCheck || showVocabulary || showPdfLibrary || showSubtitleStudio || showOfflineGames || showWordChain || showPremium || showQuoteReel || showFocusChallenge || inAppBrowserUrl != null || showLearnHub || showSecurityDevices
     BackHandler(enabled = showDetail) {
         openedArticle = null
         openedMedia = null
@@ -453,6 +472,8 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
         showPdfLibrary = false
         showSubtitleStudio = false
         showOfflineGames = false
+        showWordChain = false
+        wordChainJoinCode = ""
         showPremium = false
         showLearnHub = false
         showSecurityDevices = false
@@ -483,6 +504,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     onOpenPdfLibrary = { drawerScope.launch { drawerState.close() }; showPdfLibrary = true },
                     onOpenSubtitleStudio = { drawerScope.launch { drawerState.close() }; showSubtitleStudio = true },
                     onOpenOfflineGames = { drawerScope.launch { drawerState.close() }; showOfflineGames = true },
+                    onOpenWordChain = { drawerScope.launch { drawerState.close() }; wordChainJoinCode = ""; showWordChain = true },
                     onOpenPremium = { drawerScope.launch { drawerState.close() }; showPremium = true },
                     onOpenQuoteReel = { drawerScope.launch { drawerState.close() }; showQuoteReel = true },
                     onOpenFocusChallenge = { drawerScope.launch { drawerState.close() }; showFocusChallenge = true },
@@ -708,6 +730,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                     showPdfLibrary -> "pdf_library"
                     showSubtitleStudio -> "subtitle_studio"
                     showOfflineGames -> "offline_games"
+                    showWordChain -> "word_chain"
                     showPremium -> "premium"
                     inAppBrowserUrl != null -> "in_app_browser"
         showFocusChallenge -> "focus_challenge"
@@ -767,6 +790,7 @@ private fun ArticleEduApp(biometricAvailable: Boolean, onSignedOut: () -> Unit) 
                         key == "pdf_library" -> PdfLibraryScreen(onBack = { showPdfLibrary = false })
                         key == "subtitle_studio" -> SubtitleStudioScreen(onBack = { showSubtitleStudio = false })
                         key == "offline_games" -> OfflineGamesScreen(onBack = { showOfflineGames = false })
+                        key == "word_chain" -> WordChainArenaScreen(initialRoomCode = wordChainJoinCode, onBack = { showWordChain = false; wordChainJoinCode = "" })
                         key == "in_app_browser" -> InAppBrowserScreen(initialUrl = inAppBrowserUrl ?: "https://uzarticle.online", onBack = { inAppBrowserUrl = null })
                         key == "focus_challenge" -> FocusChallengeScreen(onBack = { showFocusChallenge = false }, onOpenPlus = { showFocusChallenge = false; showPremium = true })
                         key == "quote_reel" -> QuoteReelScreen(initialQuote = quoteReelQuote, initialSource = quoteReelSource, onBack = { showQuoteReel = false }, onOpenPlus = { showQuoteReel = false; showPremium = true })

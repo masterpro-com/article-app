@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.HorizontalDivider
@@ -80,6 +81,7 @@ fun AppDrawerContent(
     onOpenSpeaking: () -> Unit,
     onOpenSubtitleStudio: () -> Unit = {},
     onOpenOfflineGames: () -> Unit = {},
+    onOpenWordChain: () -> Unit = {},
     onOpenPremium: () -> Unit = {},
     onOpenQuoteReel: () -> Unit = {},
     onOpenFocusChallenge: () -> Unit = {},
@@ -186,6 +188,7 @@ fun AppDrawerContent(
             DrawerRow("Writing AI Check", Icons.Rounded.EditNote, onOpenWritingCheck)
             DrawerRow("Speaking", Icons.Rounded.Mic, onOpenSpeaking)
             DrawerRow("Subtitle Studio", Icons.Rounded.Subtitles, onOpenSubtitleStudio)
+            DrawerRow("Word Chain Arena", Icons.Rounded.Groups, onOpenWordChain)
             DrawerRow("Offline Games", Icons.Rounded.SportsEsports, onOpenOfflineGames)
             if (pdfEnabled) {
                 DrawerRow("PDF Library", Icons.Rounded.PictureAsPdf, onOpenPdfLibrary)
