@@ -119,8 +119,20 @@ jobs:
         if: always()
         run: rm -f "$GITHUB_WORKSPACE/article-edu-release.jks"
 
-      - name: Publish to GitHub Releases
+      - name: Check if release tag already exists
         if: env.IS_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if curl -sf -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "RELEASE_EXISTS=true" >> "$GITHUB_ENV"
+            echo "Release v${VERSION} already exists (immutable) — skipping overwrite, keeping Actions artifact."
+          else
+            echo "RELEASE_EXISTS=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Publish to GitHub Releases
+        if: env.IS_RELEASE == 'true' && env.RELEASE_EXISTS != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
@@ -139,7 +151,7 @@ jobs:
           path: Article-Edu.apk
 
       - name: Auto-update eduapi /v1/app-config
-        if: env.IS_RELEASE == 'true'
+        if: env.IS_RELEASE == 'true' && env.RELEASE_EXISTS != 'true'
         env:
           EDUAPI_SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
         run: |
