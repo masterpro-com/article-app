@@ -82,6 +82,8 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import online.uzarticle.edu.data.ArticleApi
+import online.uzarticle.edu.data.SpeakingPromptItem
 import online.uzarticle.edu.data.TinyAsrEngine
 import online.uzarticle.edu.ui.theme.BrandEmerald
 import java.util.concurrent.atomic.AtomicBoolean
@@ -89,14 +91,53 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Composable
 fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val prompts = remember {
+    val defaultPrompts = remember {
         listOf(
-            "Part 1" to "Describe your hometown and what makes it special for visitors.",
-            "Part 2" to "Talk about a book or article that changed how you think. Explain what it was about and why it mattered.",
-            "Part 3" to "How has technology changed the way young people learn foreign languages?"
+            SpeakingPromptItem(
+                id = "def_p1",
+                part = "Part 1",
+                topic = "Hometown",
+                level = "A2–B1",
+                prompt = "Describe your hometown and what makes it special for visitors.",
+                bullets = listOf("Where it is located", "What people visit there", "Recent changes"),
+                tip = "Aim for 3–4 natural sentences with one concrete detail."
+            ),
+            SpeakingPromptItem(
+                id = "def_p2",
+                part = "Part 2",
+                topic = "A Memorable Article",
+                level = "B2",
+                prompt = "Talk about a book or article that changed how you think.",
+                bullets = listOf("What it was about", "When you read it", "Why it mattered to you"),
+                tip = "Speak steadily for 1.5–2 minutes covering every bullet point."
+            ),
+            SpeakingPromptItem(
+                id = "def_p3",
+                part = "Part 3",
+                topic = "Technology & Learning",
+                level = "B2–C1",
+                prompt = "How has technology changed the way young people learn foreign languages?",
+                bullets = listOf("Authentic media access", "Feedback vs deep practice", "Risks of distraction"),
+                tip = "Give a clear opinion, a reason, and a brief real-world example."
+            )
         )
     }
+    var allPrompts by remember { mutableStateOf(defaultPrompts) }
+    val partLabels = remember { listOf("Part 1", "Part 2", "Part 3") }
     var selectedIdx by remember { mutableIntStateOf(0) }
+    var promptOffset by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        ArticleApi.fetchParsedSpeaking(
+            context = context,
+            onResult = { list, _ -> if (list.isNotEmpty()) allPrompts = list },
+            onError = { /* Keep built-in offline prompts */ }
+        )
+    }
+
+    val currentPart = partLabels[selectedIdx]
+    val partPrompts = allPrompts.filter { it.part.equals(currentPart, ignoreCase = true) }.ifEmpty { defaultPrompts.filter { it.part == currentPart } }
+    val activePrompt = partPrompts[promptOffset % partPrompts.size]
     var selectedLang by remember { mutableStateOf("en") }
     var committedText by remember { mutableStateOf("") }
     var partialText by remember { mutableStateOf("") }
@@ -322,14 +363,14 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(modifier = Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        prompts.forEachIndexed { idx, (label, _) ->
+                        partLabels.forEachIndexed { idx, label ->
                             val selected = selectedIdx == idx
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
-                                    .clickable { selectedIdx = idx }
+                                    .clickable { selectedIdx = idx; promptOffset = 0 }
                                     .padding(vertical = 9.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -365,20 +406,60 @@ fun SpeakingTinyAsrScreen(onBack: () -> Unit) {
                             )
                             .padding(18.dp)
                     ) {
-                        Text(
-                            text = "IELTS ${prompts[selectedIdx].first.uppercase()} PROMPT",
-                            fontSize = 11.sp,
-                            letterSpacing = 0.8.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "IELTS ${activePrompt.part.uppercase()} · ${activePrompt.topic.uppercase()}",
+                                fontSize = 11.sp,
+                                letterSpacing = 0.6.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (partPrompts.size > 1) {
+                                Text(
+                                    text = "Next (${(promptOffset % partPrompts.size) + 1}/${partPrompts.size})",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { promptOffset += 1 }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         SelectionContainer {
                             Text(
-                                text = prompts[selectedIdx].second,
+                                text = activePrompt.prompt,
                                 style = MaterialTheme.typography.titleMedium,
                                 lineHeight = 24.sp,
                                 fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        if (activePrompt.bullets.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                activePrompt.bullets.forEach { b ->
+                                    Text(
+                                        text = "• $b",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        if (activePrompt.tip.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Tip: ${activePrompt.tip}",
+                                fontSize = 12.sp,
+                                fontStyle = FontStyle.Italic,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Spacer(Modifier.height(12.dp))

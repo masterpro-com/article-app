@@ -112,12 +112,33 @@ data class GrammarItem(
 )
 
 @Immutable
+data class ListeningQuestion(
+    val q: String,
+    val options: List<String>,
+    val answerIndex: Int
+)
+
+@Immutable
 data class ListeningItem(
     val id: String,
     val title: String,
     val level: String,
     val description: String,
-    val audioUrl: String
+    val audioUrl: String,
+    val duration: String = "",
+    val transcript: String = "",
+    val questions: List<ListeningQuestion> = emptyList()
+)
+
+@Immutable
+data class SpeakingPromptItem(
+    val id: String,
+    val part: String,
+    val topic: String,
+    val level: String = "B1–B2",
+    val prompt: String,
+    val bullets: List<String> = emptyList(),
+    val tip: String = ""
 )
 
 @Immutable

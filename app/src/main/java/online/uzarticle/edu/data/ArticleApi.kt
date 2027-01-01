@@ -615,18 +615,96 @@ object ArticleApi {
         return out
     }
 
+    fun fetchParsedSpeaking(
+        context: Context,
+        onResult: (items: List<SpeakingPromptItem>, fromCache: Boolean) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val path = "/v1/speaking"
+        exec.execute {
+            val cached = prefs.getString(path, null)
+            if (cached != null) {
+                val parsed = parseSpeaking(cached)
+                if (parsed.isNotEmpty()) main.post { onResult(parsed, true) }
+            }
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000; readTimeout = 12000; requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                }
+                if (conn.responseCode !in 200..299) throw RuntimeException("HTTP ${conn.responseCode}")
+                val body = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+                prefs.edit().putString(path, body).apply()
+                main.post { onResult(parseSpeaking(body), false) }
+            } catch (e: Exception) {
+                if (cached == null) main.post { onError(friendlyError(e)) }
+            } finally { conn?.disconnect() }
+        }
+    }
+
+    private fun parseSpeaking(rawJson: String): List<SpeakingPromptItem> {
+        val arr = extractArray(rawJson, "speaking")
+        val out = ArrayList<SpeakingPromptItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val bArr = o.optJSONArray("bullets")
+            val bullets = if (bArr != null) {
+                (0 until bArr.length()).mapNotNull { idx -> bArr.optString(idx).trim().takeIf { it.isNotEmpty() } }
+            } else emptyList()
+            val promptText = stripHtml(firstNonEmpty(o.optString("prompt"), o.optString("question"), o.optString("body")))
+            if (promptText.isBlank()) continue
+            out.add(
+                SpeakingPromptItem(
+                    id = o.optString("id", "$i"),
+                    part = firstNonEmpty(o.optString("part"), "Part 1"),
+                    topic = firstNonEmpty(o.optString("topic"), o.optString("title"), "General"),
+                    level = firstNonEmpty(o.optString("level"), "B1–B2"),
+                    prompt = promptText,
+                    bullets = bullets,
+                    tip = stripHtml(o.optString("tip"))
+                )
+            )
+        }
+        return out
+    }
+
     private fun parseListening(rawJson: String): List<ListeningItem> {
         val arr = extractArray(rawJson, "listening")
         val out = ArrayList<ListeningItem>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
+            val qArr = o.optJSONArray("questions")
+            val questions = ArrayList<ListeningQuestion>()
+            if (qArr != null) {
+                for (j in 0 until qArr.length()) {
+                    val qo = qArr.optJSONObject(j) ?: continue
+                    val optArr = qo.optJSONArray("options") ?: continue
+                    val opts = (0 until optArr.length()).map { idx -> optArr.optString(idx) }.filter { it.isNotBlank() }
+                    if (opts.size >= 2) {
+                        questions.add(
+                            ListeningQuestion(
+                                q = qo.optString("q", qo.optString("question")),
+                                options = opts,
+                                answerIndex = qo.optInt("answer", qo.optInt("answer_index", 0)).coerceIn(0, opts.lastIndex)
+                            )
+                        )
+                    }
+                }
+            }
+            val transcript = stripHtml(firstNonEmpty(o.optString("transcript"), o.optString("script"), o.optString("body")))
             out.add(
                 ListeningItem(
                     id = o.optString("id", "$i"),
                     title = firstNonEmpty(o.optString("title"), "Listening Track"),
                     level = firstNonEmpty(o.optString("level"), "ALL"),
-                    description = stripHtml(firstNonEmpty(o.optString("description"), o.optString("summary"), o.optString("transcript"))),
-                    audioUrl = firstNonEmpty(o.optString("audio_url"), o.optString("media_url"), o.optString("url"))
+                    description = stripHtml(firstNonEmpty(o.optString("description"), o.optString("summary"), transcript.take(140))),
+                    audioUrl = firstNonEmpty(o.optString("audio_url"), o.optString("media_url"), o.optString("url")),
+                    duration = o.optString("duration").trim(),
+                    transcript = transcript,
+                    questions = questions
                 )
             )
         }

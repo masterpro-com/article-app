@@ -169,8 +169,13 @@ fun ListeningScreen(onBack: () -> Unit) {
     var items by remember { mutableStateOf<List<ListeningItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var reloadKey by remember { mutableStateOf(0) }
+    var openedTrack by remember { mutableStateOf<ListeningItem?>(null) }
+    var selectedAnswers by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(reloadKey) {
+        loading = true
+        errorMsg = null
         ArticleApi.fetchParsedListening(
             context = context,
             onResult = { list, _ -> items = list; loading = false },
@@ -178,24 +183,185 @@ fun ListeningScreen(onBack: () -> Unit) {
         )
     }
 
+    val currentTrack = openedTrack
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-            Text("Listening", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = {
+                if (currentTrack != null) {
+                    openedTrack = null
+                    selectedAnswers = emptyMap()
+                } else {
+                    onBack()
+                }
+            }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+            Text(
+                text = currentTrack?.title ?: "Listening",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
             Icon(Icons.Rounded.Headphones, contentDescription = null, tint = BrandBlue, modifier = Modifier.padding(end = 12.dp))
         }
-        if (loading && items.isEmpty()) {
+
+        if (currentTrack != null) {
+            val fakeMedia = MediaItem(
+                id = "lst_${currentTrack.id}",
+                title = currentTrack.title,
+                description = currentTrack.description,
+                mediaUrl = currentTrack.audioUrl,
+                mediaType = "audio",
+                level = currentTrack.level,
+                authorName = "Article Listening",
+                viewsCount = 0
+            )
+            val active = GlobalAudioPlayer.currentMedia?.id == fakeMedia.id && GlobalAudioPlayer.isPlaying
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = listOfNotNull(currentTrack.level.uppercase().takeIf { it.isNotBlank() }, currentTrack.duration.takeIf { it.isNotBlank() }).joinToString(" · "),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandBlue
+                            )
+                            Text(currentTrack.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            if (currentTrack.description.isNotBlank()) {
+                                Text(currentTrack.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (currentTrack.audioUrl.isNotBlank()) {
+                                Spacer(Modifier.height(4.dp))
+                                Button(
+                                    onClick = { GlobalAudioPlayer.toggleOrPlay(context, fakeMedia) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(if (active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(if (active) "Pause audio" else "Play audio")
+                                }
+                            } else {
+                                Text(
+                                    text = "Audio coming soon — read the transcript and answer the quiz below.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (currentTrack.transcript.isNotBlank()) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Transcript", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = BrandBlue)
+                                Text(
+                                    text = currentTrack.transcript,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    lineHeight = 22.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (currentTrack.questions.isNotEmpty()) {
+                    item {
+                        val correctCount = currentTrack.questions.indices.count { i ->
+                            selectedAnswers[i] == currentTrack.questions[i].answerIndex
+                        }
+                        Text(
+                            text = if (selectedAnswers.size == currentTrack.questions.size) {
+                                "Comprehension Check · Score $correctCount/${currentTrack.questions.size}"
+                            } else {
+                                "Comprehension Check"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    currentTrack.questions.forEachIndexed { qIdx, qItem ->
+                        item(key = "q_$qIdx") {
+                            val chosen = selectedAnswers[qIdx]
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("${qIdx + 1}. ${qItem.q}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    qItem.options.forEachIndexed { oIdx, opt ->
+                                        val isPicked = chosen == oIdx
+                                        val isRight = oIdx == qItem.answerIndex
+                                        val bg = when {
+                                            chosen == null -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                            isRight -> BrandEmerald.copy(alpha = 0.16f)
+                                            isPicked -> MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
+                                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                        }
+                                        val fg = when {
+                                            chosen != null && isRight -> BrandEmerald
+                                            chosen != null && isPicked -> MaterialTheme.colorScheme.error
+                                            else -> MaterialTheme.colorScheme.onSurface
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(bg)
+                                                .clickable {
+                                                    selectedAnswers = selectedAnswers + (qIdx to oIdx)
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                        ) {
+                                            Text(opt, style = MaterialTheme.typography.bodySmall, color = fg, fontWeight = if (isPicked || (chosen != null && isRight)) FontWeight.SemiBold else FontWeight.Normal)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (loading && items.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else if (errorMsg != null && items.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text("Unable to load listening ($errorMsg)", color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { reloadKey++ }) { Text("Retry") }
             }
         } else if (items.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("No listening tracks synced yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("No listening lessons yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { reloadKey++ }) { Text("Refresh") }
             }
         } else {
             LazyColumn(
@@ -217,25 +383,46 @@ fun ListeningScreen(onBack: () -> Unit) {
                     val active = GlobalAudioPlayer.currentMedia?.id == fakeMedia.id && GlobalAudioPlayer.isPlaying
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable {
-                            GlobalAudioPlayer.toggleOrPlay(context, fakeMedia)
+                            openedTrack = track
+                            selectedAnswers = emptyMap()
                         },
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(
-                                modifier = Modifier.size(44.dp).clip(CircleShape).background(if (active) BrandEmerald else BrandBlue.copy(alpha = 0.16f)),
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(if (active) BrandEmerald else BrandBlue.copy(alpha = 0.16f))
+                                    .clickable {
+                                        if (track.audioUrl.isNotBlank()) {
+                                            GlobalAudioPlayer.toggleOrPlay(context, fakeMedia)
+                                        } else {
+                                            openedTrack = track
+                                            selectedAnswers = emptyMap()
+                                        }
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = if (active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = "Play",
+                                    imageVector = when {
+                                        active -> Icons.Rounded.Pause
+                                        track.audioUrl.isNotBlank() -> Icons.Rounded.PlayArrow
+                                        else -> Icons.Rounded.Headphones
+                                    },
+                                    contentDescription = "Open",
                                     tint = if (active) Color.White else BrandBlue
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(track.level.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BrandBlue)
+                                val meta = listOfNotNull(
+                                    track.level.uppercase().takeIf { it.isNotBlank() },
+                                    track.duration.takeIf { it.isNotBlank() },
+                                    if (track.questions.isNotEmpty()) "${track.questions.size} quiz Qs" else null
+                                ).joinToString(" · ")
+                                Text(meta, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BrandBlue)
                                 Text(track.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 if (track.description.isNotBlank()) {
                                     Text(track.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
